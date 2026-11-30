@@ -1,0 +1,21 @@
+{
+  name: "Rule kept by the static context matches on its hook address",
+  runs: [
+    {
+      input: {
+        "$hook[org.apache.logging.log4j.core.lookup.JndiLookup.lookup, arg2]": "ldap://evil.example/a"
+      },
+      rules: [
+        {
+          1: [
+            {
+              address: "$hook[org.apache.logging.log4j.core.lookup.JndiLookup.lookup, arg2]",
+              value: "ldap://evil.example/a"
+            }
+          ]
+        }
+      ],
+      code: match
+    }
+  ]
+}

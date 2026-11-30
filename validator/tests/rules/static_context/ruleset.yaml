@@ -1,0 +1,50 @@
+version: '2.1'
+# Static, process-level context: conditions targeting only context.* addresses
+# are evaluated once at build time. Production rules relying on it should also
+# set `min_version` so older libddwaf versions skip them.
+context:
+  language: java
+  language_version: 17.0.9
+  dependencies:
+    org.apache.logging.log4j:log4j-core: 2.14.1
+rules:
+  - id: "1"
+    name: rule1-context-match
+    tags:
+      type: flow1
+      category: category
+    conditions:
+      - operator: equals
+        parameters:
+          inputs:
+            - address: context.language
+          type: string
+          value: java
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: context.dependencies
+              key_path: ["org.apache.logging.log4j:log4j-core"]
+          regex: ^2\.(?:[0-9]|1[0-4])\.
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: "$hook[org.apache.logging.log4j.core.lookup.JndiLookup.lookup, arg2]"
+          regex: ^ldap://
+  - id: "2"
+    name: rule2-context-mismatch
+    tags:
+      type: flow2
+      category: category
+    conditions:
+      - operator: equals
+        parameters:
+          inputs:
+            - address: context.language
+          type: string
+          value: python
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: "$hook[python.pickle.loads, arg0]"
+          regex: .*

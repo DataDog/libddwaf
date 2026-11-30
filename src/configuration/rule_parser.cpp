@@ -3,8 +3,10 @@
 //
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2021 Datadog, Inc.
+#include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -21,6 +23,7 @@
 #include "configuration/common/raw_configuration.hpp"
 #include "configuration/common/transformer_parser.hpp"
 #include "configuration/rule_parser.hpp"
+#include "expression.hpp"
 #include "log.hpp"
 #include "object.hpp"
 #include "object_type.hpp"
@@ -35,6 +38,50 @@ namespace ddwaf {
 
 namespace {
 
+// Splits the conditions of a rule into those evaluated at build time, against
+// the static context (all targets are context.* addresses), and those
+// evaluated at request time (no target is a context.* address). A condition
+// mixing both kinds of targets can't be partially evaluated at build time,
+// since its inputs are alternatives, so it is rejected.
+std::pair<std::shared_ptr<expression>, std::shared_ptr<expression>> partition_conditions(
+    std::vector<std::unique_ptr<base_condition>> conditions)
+{
+    std::vector<std::unique_ptr<base_condition>> request_conditions;
+    std::vector<std::unique_ptr<base_condition>> context_conditions;
+
+    for (auto &cond : conditions) {
+        std::unordered_map<target_index, std::string> addresses;
+        cond->get_addresses(addresses);
+
+        std::size_t context_count = 0;
+        for (const auto &[_, name] : addresses) {
+            if (is_context_address(name)) {
+                ++context_count;
+            }
+        }
+
+        if (context_count == 0) {
+            request_conditions.emplace_back(std::move(cond));
+        } else if (context_count == addresses.size()) {
+            context_conditions.emplace_back(std::move(cond));
+        } else {
+            throw ddwaf::parsing_error(
+                "condition inputs can't mix context and non-context addresses");
+        }
+    }
+
+    if (request_conditions.empty()) {
+        throw ddwaf::parsing_error("rule has no conditions on non-context addresses");
+    }
+
+    std::shared_ptr<expression> context_expr;
+    if (!context_conditions.empty()) {
+        context_expr = std::make_shared<expression>(std::move(context_conditions));
+    }
+
+    return {std::make_shared<expression>(std::move(request_conditions)), std::move(context_expr)};
+}
+
 rule_spec parse_rule(raw_configuration::map &rule, core_rule::source_type source)
 {
     std::vector<transformer_id> rule_transformers;
@@ -47,11 +94,13 @@ rule_spec parse_rule(raw_configuration::map &rule, core_rule::source_type source
     rule_transformers = parse_transformers(transformers, data_source);
 
     auto conditions_array = at<raw_configuration::vector>(rule, "conditions");
-    auto expr = parse_expression(conditions_array, data_source, rule_transformers);
-    if (expr->empty()) {
+    auto conditions = parse_conditions(conditions_array, data_source, rule_transformers);
+    if (conditions.empty()) {
         // This is likely unreachable
         throw ddwaf::parsing_error("rule has no valid conditions");
     }
+
+    auto [expr, context_expr] = partition_conditions(std::move(conditions));
 
     std::unordered_map<std::string, std::string> tags;
     for (auto &[key, value] : at<raw_configuration::map>(rule, "tags")) {
@@ -107,6 +156,10 @@ rule_spec parse_rule(raw_configuration::map &rule, core_rule::source_type source
             }
         } else {
             auto address = at<std::string_view>(value_or_target_map, "address");
+            if (is_context_address(address)) {
+                // Context addresses are not available at request time
+                throw ddwaf::parsing_error("attributes can't target context addresses");
+            }
             attr_spec.value_or_target = rule_attribute::input_target{.name = std::string{address},
                 .index = get_target_index(address),
                 .key_path = at<std::vector<std::variant<std::string, int64_t>>>(
@@ -122,7 +175,8 @@ rule_spec parse_rule(raw_configuration::map &rule, core_rule::source_type source
         .tags = std::move(tags),
         .expr = std::move(expr),
         .actions = at<std::vector<std::string>>(rule, "on_match", {}),
-        .attributes = std::move(attributes)};
+        .attributes = std::move(attributes),
+        .context_expr = std::move(context_expr)};
 }
 
 void parse_rules(const raw_configuration::vector &rule_array, configuration_collector &cfg,
