@@ -19,6 +19,7 @@
 #include "configuration/common/parser_exception.hpp"
 #include "configuration/common/raw_configuration.hpp"
 #include "configuration/configuration_manager.hpp"
+#include "configuration/context_parser.hpp"
 #include "configuration/data_parser.hpp"
 #include "configuration/exclusion_parser.hpp"
 #include "configuration/processor_override_parser.hpp"
@@ -233,6 +234,24 @@ bool configuration_manager::load(
             section.set_error(e.what());
         }
     }
+
+    it = root.find("context");
+    if (it != root.end()) {
+        DDWAF_DEBUG("Parsing context");
+        auto &section = info.add_section("context");
+        try {
+            if (collector.contains_context()) {
+                throw parsing_error("duplicate context configuration");
+            }
+
+            auto context = static_cast<raw_configuration::map>(it->second);
+            parse_context(context, collector, section);
+        } catch (const std::exception &e) {
+            DDWAF_WARN("Failed to parse context: {}", e.what());
+            section.set_error(e.what());
+        }
+    }
+
     return info.state() != ruleset_info_state::invalid;
 }
 
@@ -269,6 +288,10 @@ void configuration_manager::remove_config(const configuration_change_spec &cfg)
 
     if (contains(cfg.content, change_set::obfuscator)) {
         global_config_.obfuscator.reset();
+    }
+
+    if (contains(cfg.content, change_set::context)) {
+        global_config_.context.reset();
     }
 }
 

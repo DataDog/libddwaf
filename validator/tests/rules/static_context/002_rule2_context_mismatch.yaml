@@ -1,0 +1,12 @@
+{
+  name: "Rule dropped by the static context never matches",
+  runs: [
+    {
+      input: {
+        "$hook[python.pickle.loads, arg0]": "anything",
+        context.language: "python"
+      },
+      code: ok
+    }
+  ]
+}

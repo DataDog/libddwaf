@@ -15,6 +15,10 @@
 
 namespace ddwaf {
 
+std::vector<std::unique_ptr<base_condition>> parse_conditions(
+    const raw_configuration::vector &conditions_array, data_source source,
+    const std::vector<transformer_id> &transformers);
+
 // TODO: merge these and use default arguments
 std::shared_ptr<expression> parse_expression(const raw_configuration::vector &conditions_array,
     data_source source, const std::vector<transformer_id> &transformers);

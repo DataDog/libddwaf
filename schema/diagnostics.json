@@ -42,6 +42,9 @@
     },
     "scanners": {
       "$ref": "#/definitions/feature"
+    },
+    "context": {
+      "$ref": "#/definitions/feature"
     }
   },
   "additionalProperties": false,
