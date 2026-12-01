@@ -1,0 +1,111 @@
+version: '2.1'
+metadata:
+  rules_version: '1.0.0'
+# Note: production rules relying on the static context should set a
+# `min_version` matching the first libddwaf release supporting it, so that
+# older versions (which don't know the `context` section) skip them instead of
+# reporting context.* addresses as needed. It's omitted here so the tests don't
+# depend on the current version number.
+rules:
+  # Virtual patch: only relevant to Java processes using a vulnerable log4j-core
+  - id: log4shell
+    name: Log4Shell JNDI lookup
+    tags:
+      type: rasp
+      category: vulnerability_trigger
+    conditions:
+      - operator: equals
+        parameters:
+          inputs:
+            - address: context.language
+          type: string
+          value: java
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: context.dependencies
+              key_path: ['org.apache.logging.log4j:log4j-core']
+          regex: ^2\.(?:[0-9]|1[0-4])\.
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: $hook[org.apache.logging.log4j.core.lookup.JndiLookup.lookup, arg2]
+          regex: ^(?:ldap|rmi|dns)://
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: server.request.query
+          regex: jndi
+    on_match:
+      - block
+  # Virtual patch: only relevant to Java processes using spring-beans 5.3.17
+  - id: spring4shell
+    name: Spring4Shell class loader manipulation
+    tags:
+      type: rasp
+      category: vulnerability_trigger
+    conditions:
+      - operator: equals
+        parameters:
+          inputs:
+            - address: context.language
+          type: string
+          value: java
+      - operator: equals
+        parameters:
+          inputs:
+            - address: context.dependencies
+              key_path: ['org.springframework:spring-beans']
+          type: string
+          value: 5.3.17
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: $hook[org.springframework.beans.BeanWrapperImpl.setPropertyValue, arg0]
+          regex: ^class\.module\.classLoader
+  # Only relevant to python processes
+  - id: python-only
+    name: Python only rule
+    tags:
+      type: rasp
+      category: vulnerability_trigger
+    conditions:
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: context.language
+          regex: ^python$
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: $hook[python.pickle.loads, arg0]
+          regex: .*
+  # Only relevant if a dependency is absent
+  - id: no-jackson
+    name: Applies when jackson-databind is absent
+    tags:
+      type: rasp
+      category: vulnerability_trigger
+    conditions:
+      - operator: '!exists'
+        parameters:
+          inputs:
+            - address: context.dependencies
+              key_path: ['com.fasterxml.jackson.core:jackson-databind']
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: server.request.body
+          regex: ^nojackson$
+  # A rule unrelated to the context, always present
+  - id: generic
+    name: Generic rule
+    tags:
+      type: lfi
+      category: attack_attempt
+    conditions:
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: server.request.query
+          regex: ^generic$
