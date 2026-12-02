@@ -1822,7 +1822,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRules)
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 2);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            EXPECT_EQ(policy.objects.size(), 1);
+            EXPECT_EQ(object_set_ref{std::span<const object_set *const>{policy.objects}}.size(), 1);
         }
 
         std::vector<rule_result> results;
@@ -1842,7 +1842,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRules)
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 2);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            EXPECT_EQ(policy.objects.size(), 2);
+            EXPECT_EQ(object_set_ref{std::span<const object_set *const>{policy.objects}}.size(), 2);
         }
 
         std::vector<rule_result> results;
@@ -1862,7 +1862,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRules)
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 2);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            EXPECT_EQ(policy.objects.size(), 2);
+            EXPECT_EQ(object_set_ref{std::span<const object_set *const>{policy.objects}}.size(), 2);
         }
 
         std::vector<rule_result> results;
@@ -1930,7 +1930,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFilters)
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 1);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 1);
         }
 
@@ -1951,7 +1951,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFilters)
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 2);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 1);
         }
 
@@ -1972,7 +1972,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFilters)
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 2);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 1);
         }
 
@@ -2071,7 +2071,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 3);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 1);
             EXPECT_TRUE(objects.contains(root.at(0)));
         }
@@ -2091,7 +2091,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 3);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 1);
             EXPECT_TRUE(objects.contains(root.at(0)));
         }
@@ -2112,7 +2112,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 3);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 1);
             EXPECT_TRUE(objects.contains(root.at(0)));
         }
@@ -2133,7 +2133,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 3);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 2);
             EXPECT_TRUE(objects.contains(root.at(0)));
             EXPECT_TRUE(objects.contains(root.at(1)));
@@ -2155,7 +2155,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 3);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 2);
             EXPECT_TRUE(objects.contains(root.at(0)));
             EXPECT_TRUE(objects.contains(root.at(1)));
@@ -2177,7 +2177,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
         auto objects_to_exclude = ctx.eval_filters(deadline);
         EXPECT_EQ(objects_to_exclude.size(), 3);
         for (const auto &[rule, policy] : objects_to_exclude.per_rule) {
-            const auto &objects = policy.objects;
+            const auto objects = object_set_ref{std::span<const object_set *const>{policy.objects}};
             EXPECT_EQ(objects.size(), 3);
             EXPECT_TRUE(objects.contains(root.at(0)));
             EXPECT_TRUE(objects.contains(root.at(1)));
