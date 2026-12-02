@@ -233,8 +233,9 @@ exclusion_policy &evaluation_engine::eval_filters(timer &deadline)
         input_filter::cache_type &cache = it->second;
         auto exclusion = filter.match(store_, cache, *ruleset_->exclusion_matchers, deadline);
         if (exclusion.has_value()) {
+            const auto *objects = cache_.exclusions.store_objects(std::move(exclusion->objects));
             for (const auto &rule : exclusion->rules) {
-                cache_.exclusions.add_input_exclusion(rule, exclusion->objects);
+                cache_.exclusions.add_input_exclusion(rule, objects);
             }
         }
     }
