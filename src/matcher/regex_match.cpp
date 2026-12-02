@@ -4,6 +4,7 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2021 Datadog, Inc.
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -29,6 +30,19 @@ regex_match::regex_match(const std::string &regex_str, std::size_t minLength, bo
     options.set_case_sensitive(case_sensitive);
 
     regex = std::make_unique<re2::RE2>(regex_str, options);
+
+    // Large programs leave too little of the budget for the DFA cache, which
+    // makes RE2 fall back to the much slower NFA on every search. Recompile
+    // those with a budget proportional to the program size.
+    if (regex->ok()) {
+        constexpr int64_t bytes_per_inst = 640;
+        constexpr int64_t max_budget = 8 * 1024 * 1024;
+        auto wanted = std::min<int64_t>(regex->ProgramSize() * bytes_per_inst, max_budget);
+        if (wanted > options.max_mem()) {
+            options.set_max_mem(wanted);
+            regex = std::make_unique<re2::RE2>(regex_str, options);
+        }
+    }
 
     if (!regex->ok()) {
         throw parsing_error("invalid regular expression: " + regex->error_arg());
