@@ -217,3 +217,22 @@ ddwaf_builder_destroy(builder);
 
 `ddwaf_builder` operations are not thread-safe. If you need to update configurations
 from multiple threads, use external synchronization (e.g., a mutex).
+
+## Process exit
+
+At `exit()`, libc runs the destructors of libddwaf's static objects (regular
+expressions, lookup tables, default actions, ...), even if other threads are
+still evaluating or building WAF instances; those threads then use destroyed
+objects and crash. If the binding can't guarantee that no thread is inside
+libddwaf when the process exits (e.g. the process may exit from a thread it
+doesn't control), call `ddwaf_skip_destructors()` once, e.g. right after
+loading the library: the static objects are then never destroyed.
+
+If the binding unloads libddwaf with `dlclose()` after that, call
+`ddwaf_run_destructors()` first, once no thread uses the library, so that the
+static objects aren't leaked. The library can't be used after that call.
+
+These functions only have an effect on Linux, and on Windows with the static
+library (`ddwaf_static.lib`); elsewhere, they do nothing. `ddwaf.dll` doesn't
+need them: at exit, Windows terminates the other threads before destroying the
+DLL's static objects.

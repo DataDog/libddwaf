@@ -42,4 +42,6 @@ add_custom_target(test_valgrind
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests)
 add_dependencies(test_valgrind waf_test)
 
-
+if((LINUX OR MSVC) AND LIBDDWAF_BUILD_SHARED AND LIBDDWAF_BUILD_STATIC)
+    add_subdirectory(exit_gate)
+endif()

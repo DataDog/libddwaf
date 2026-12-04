@@ -1,5 +1,6 @@
 set(LIBDDWAF_SOURCE
     ${libddwaf_SOURCE_DIR}/src/clock.cpp
+    ${libddwaf_SOURCE_DIR}/src/destructor_gate.c
     ${libddwaf_SOURCE_DIR}/src/interface.cpp
     ${libddwaf_SOURCE_DIR}/src/evaluation_engine.cpp
     ${libddwaf_SOURCE_DIR}/src/context_allocator.cpp
@@ -137,6 +138,14 @@ set(LIBDDWAF_PRIVATE_INCLUDES
     ${libddwaf_SOURCE_DIR}/src/vendor/re2/
 )
 
+if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+    # For <stdatomic.h>. A source property: with the Visual Studio generators,
+    # $<COMPILE_LANGUAGE:C> in target options doesn't reach the C sources of a
+    # target that also has C++ ones.
+    set_source_files_properties(${libddwaf_SOURCE_DIR}/src/destructor_gate.c
+        PROPERTIES COMPILE_OPTIONS /experimental:c11atomics)
+endif()
+
 function(gen_objects target_name)
     add_library(${target_name} OBJECT ${LIBDDWAF_SOURCE} )
 
@@ -162,6 +171,13 @@ function(gen_objects target_name)
     target_link_libraries(${target_name}
         PRIVATE ${LIBDDWAF_PRIVATE_LIBRARIES}
         INTERFACE ${LIBDDWAF_INTERFACE_LIBRARIES})
+
+    if(LINUX)
+        # src/destructor_gate.c needs the --wrap renaming in whatever links
+        # these objects (the tests, the tools, ...). The shared library gets it
+        # in shared.cmake and the static library through objcopy (static.cmake).
+        target_link_options(${target_name} INTERFACE -Wl,--wrap=__cxa_atexit)
+    endif()
 endfunction()
 
 gen_objects(libddwaf_objects)

@@ -50,6 +50,9 @@ jobs:
       - name: Test
         run: ${{ github.workspace }}/build/tests/waf_test
         working-directory: ${{ github.workspace }}/tests
+      - name: Test exit gate
+        run: cmake --build . --config RelWithDebInfo --target tests/exit_gate/test_exit_gate
+        working-directory: ${{ github.workspace }}/build
       - name: Remove Temporary Files
         run: cmake -E remove_directory _CPack_Packages
         working-directory: ${{ github.workspace }}/packages
@@ -164,7 +167,6 @@ jobs:
       - name: Generate Package sha256
         working-directory: ${{ github.workspace }}/packages
         run: |
-          brew install coreutils
           for file in *.tar.gz; do shasum -a 256 "$file" > "$file.sha256"; done
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

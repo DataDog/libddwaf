@@ -29,6 +29,8 @@ RUN cd /build && \
 # Redirect the bundled C++ runtime's aligned_alloc calls to
 # src/compat/aligned_alloc.c, as -Wl,--wrap=aligned_alloc does for the shared
 # library. objcopy renames by original name, so the two renamings don't chain.
+# (libddwaf.a's own __cxa_atexit references were already renamed by the build,
+# see cmake/static.cmake; this must not rename them again.)
 RUN llvm-objcopy \
     --redefine-sym aligned_alloc=__wrap_aligned_alloc \
     --redefine-sym __real_aligned_alloc=aligned_alloc \

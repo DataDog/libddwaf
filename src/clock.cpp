@@ -15,6 +15,7 @@
 #  include <dlfcn.h>
 
 #  include "clock.hpp"
+#  include "destructor_gate.h"
 #  include "log.hpp"
 
 namespace ddwaf {
@@ -49,6 +50,10 @@ monotonic_clock::time_point monotonic_clock::now() noexcept
 // NOLINTNEXTLINE(fuchsia-statically-constructed-objects)
 std::atomic_bool monotonic_clock::warning_issued{};
 
+// The cleanup is registered through ddwaf_register_ungated_destructor, rather
+// than being a destructor, so that ddwaf_skip_destructors doesn't prevent it:
+// it must still release the vDSO handle if the library is unloaded, and it is
+// harmless while other threads keep calling now().
 struct VdsoInitializer {
     VdsoInitializer() noexcept
         : handle(dlopen("linux-vdso.so.1", RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD))
@@ -59,17 +64,11 @@ struct VdsoInitializer {
                 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
                 ddwaf::clock_gettime = reinterpret_cast<clock_gettime_t>(p);
             }
+            ddwaf_register_ungated_destructor(&VdsoInitializer::cleanup, this);
         }
     }
 
-    ~VdsoInitializer()
-    {
-        if (handle != nullptr) {
-            // NOLINTNEXTLINE(misc-include-cleaner)
-            ddwaf::clock_gettime = &::clock_gettime;
-            dlclose(handle);
-        }
-    }
+    ~VdsoInitializer() = default;
 
     VdsoInitializer(const VdsoInitializer &) = delete;
     VdsoInitializer &operator=(const VdsoInitializer &) = delete;
@@ -77,6 +76,13 @@ struct VdsoInitializer {
     VdsoInitializer &operator=(VdsoInitializer &&) = delete;
 
 private:
+    static void cleanup(void *self) noexcept
+    {
+        // NOLINTNEXTLINE(misc-include-cleaner)
+        ddwaf::clock_gettime = &::clock_gettime;
+        dlclose(static_cast<VdsoInitializer *>(self)->handle);
+    }
+
     void *handle;
 };
 
