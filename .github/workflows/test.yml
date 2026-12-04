@@ -23,11 +23,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install native build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes cmake g++ make
-
       - name: Install Rust 1.85.0
         run: rustup toolchain install 1.85.0 --profile minimal
 
@@ -64,11 +59,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes \
             clang \
-            cmake \
-            g++ \
             libc++-dev \
-            libc++abi-dev \
-            make
+            libc++abi-dev
 
       - name: Install Rust 1.85.0
         run: rustup toolchain install 1.85.0 --profile minimal
@@ -197,14 +189,9 @@ jobs:
       - name: Create directories
         run: mkdir Debug
 
-      - name: Install dependencies
-        if: matrix.arch == 'arm64'
-        run: sudo apt update ; sudo apt install -y cmake git make curl
-
       - name: Install clang and clang++
         run: |
           sudo .github/workflows/scripts/llvm.sh 19
-          sudo apt-get install -y clang-19 clang++-19
 
       - name: CMake
         env:
@@ -249,7 +236,7 @@ jobs:
           submodules: recursive
 
       - name: Install dependencies
-        run: sudo apt update ; sudo apt install -y valgrind cmake gcc-12 g++-12 git make curl
+        run: sudo apt update ; sudo apt install -y valgrind
 
       - name: Create directories
         run: mkdir Debug
@@ -297,7 +284,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y cmake gcc-12 g++-12 git make curl python3 python3-venv python3-pip
+          sudo apt install -y python3-venv
           python3 -m venv .venv
           source .venv/bin/activate
           pip install gcovr==7.2
@@ -387,7 +374,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y python3 python3-venv python3-pip
+          sudo apt install -y python3-venv
           python3 -m venv .venv
           source .venv/bin/activate
           pip install gcovr==7.2
@@ -447,12 +434,6 @@ jobs:
       - name: Create directories
         run: mkdir Debug
 
-      - name: Install clang tidy and format
-        run: |
-          DEBIAN_FRONTEND="noninteractive" sudo apt-get -y remove python3-lldb-14
-          sudo .github/workflows/scripts/llvm.sh 17
-          sudo apt-get install -y clang-tidy-17 clang-format-17
-
       - name: CMake
         env:
           CXX: clang++-17
@@ -497,3 +478,26 @@ jobs:
       - name: Build
         run: VERBOSE=1 make -j $(nproc) verify_rule verify_ruleset waf_runner validate_schema
         working-directory: Debug
+
+  exit-gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: recursive
+
+      # Not under sanitizers: the harness leaks the static objects and crashes
+      # on purpose.
+      - name: CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+
+      - name: Test
+        run: cmake --build build -j $(nproc) --target test_exit_gate

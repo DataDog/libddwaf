@@ -20,6 +20,7 @@ include = [
     "/build.rs",
     "/cargo/lib.rs",
     "/cmake/*.cmake",
+    "/cmake/coff_rename_syms.ps1",
     "/cmake/try_mem_resource_ftm.cpp",
     "/cmake/try_monotonic_resource.cpp",
     "/cmake/try_rec_map.cpp",

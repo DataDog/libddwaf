@@ -1,5 +1,13 @@
 # libddwaf release
 
+## Unreleased
+
+### Release changelog
+
+#### Changes
+
+- Add `ddwaf_skip_destructors` and `ddwaf_run_destructors`, to keep `exit()` from destroying static objects that other threads still use (Linux and the Windows static library; elsewhere they do nothing).
+
 ## v2.2.0
 
 ### Release changelog
