@@ -71,12 +71,13 @@ expect "dlopen: skip, dlclose, then exit" 0 '^EXIT' "${d[@]}" --skip --dlclose
 expect "dlopen: run, dlclose, then exit" 0 '^EXIT' "${d[@]}" --run --dlclose
 expect "dlopen: skip, run, dlclose, then exit" 0 '^EXIT' "${d[@]}" --skip --run --dlclose
 
-# Function-local statics (e.g. the header fingerprint map) are registered
-# after the probe, so they are destroyed before it runs, unless skipped.
+# For linked libraries the dispatcher is registered before main's probe.
+# Even later function-local statics are destroyed by that earlier dispatcher,
+# so the probe runs first unless destruction is requested explicitly.
 for variant in direct static; do
     h=$direct_harness
     [[ $variant == static ]] && h=$static_harness
-    expect "$variant: destructors run at exit by default" 0 '^PROBE destroyed' "$h" --probe
+    expect "$variant: application probe runs before the destructor batch" 0 '^PROBE alive' "$h" --probe
     expect "$variant: skip, then exit" 0 '^PROBE alive' "$h" --skip --probe
     expect "$variant: run, then exit" 0 '^EXIT' "$h" --run
     expect "$variant: run, destructors ran before exit" 0 '^PROBE destroyed' "$h" --run --probe

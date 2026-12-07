@@ -4,15 +4,11 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2026 Datadog, Inc.
 
-// Tests destructor_gate.c in isolation with a fake libc callback registry.
-// This executable implements __real___cxa_atexit: it stores the gate's thunks
-// in callbacks[], and run_one() invokes them under test control.
-//
-// Scenarios check callback order, exactly-once destruction, and record
-// reclamation when destruction is explicit or skipped, registration fails,
-// callbacks run before registration returns, or threads register callbacks
-// while others execute them. malloc/free wrappers count live gate records.
+// Tests the real gate with a fake CRT callback table. The table stores one
+// dispatcher for the library and any application callbacks registered directly.
 // Each scenario runs in a child process to reset the gate's global state.
+// Allocation hooks and unique payloads check reclamation and exactly-once calls;
+// condition variables force registrations to overlap runtime teardown.
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -37,42 +33,56 @@ enum {
 
 struct registration_payload {
     unsigned id;
+    int result;
     _Atomic unsigned calls;
 };
 
 static struct {
     void (*fn)(void *);
     void *obj;
-} callbacks[4096];
-static int count;
+} callbacks[16];
+static unsigned count;
 static pthread_mutex_t runtime_lock = PTHREAD_MUTEX_INITIALIZER;
 static _Atomic int allocations;
 static _Atomic int calls;
+static _Atomic unsigned dispatcher_attempts;
+static _Atomic unsigned successful_dispatchers;
+static void *dispatcher_dso;
 static bool fail_registration;
+static bool fail_next_allocation;
 static bool call_immediately;
-static unsigned callbacks_before_registration;
 static int order[3];
 static struct registration_payload payloads[TOTAL_REGISTRATIONS];
-static bool synchronize_registration;
+static bool overlap_teardown;
+static _Thread_local bool pause_next_allocation;
 static pthread_mutex_t pause_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t pause_condition = PTHREAD_COND_INITIALIZER;
 static unsigned paused_registrations;
-static bool release_registrations;
+static bool dispatcher_active;
+static bool resume_teardown;
 
+static void test_single_dispatcher(void);
 static void test_callback_order(void);
 static void test_explicit_destruction(void);
 static void test_skipped_destruction(void);
 static void test_registration_failure(void);
-static void test_callback_before_registration_returns(void);
-static void test_callback_removes_record_from_middle(void);
-static void test_concurrent_registration_and_execution(void);
+static void test_allocation_failure(void);
+static void test_nested_registration(void);
+static void test_explicit_nested_registration(void);
+static void test_dispatcher_finishes_during_registration(void);
+static void test_registration_after_teardown(void);
+static void test_concurrent_registration(void);
+static void test_registration_during_teardown(void);
 static void register_destructor(int id);
 static void run_all(void);
-static bool run_one(void);
 static void count_call(void *arg);
+static void register_nested_destructor(void *arg);
 static void count_unique_call(void *arg);
-static void pause_registration_return(void);
+static void hold_dispatcher_open(void *arg);
+static void pause_allocation(void);
+static void initialize_payloads(void);
 static void *register_many(void *arg);
+static void *run_runtime(void *arg);
 
 int main(void)
 {
@@ -80,15 +90,19 @@ int main(void)
         const char *name;
         void (*run)(void);
     } tests[] = {
-        {"callback order", test_callback_order},
+        {"single dispatcher", test_single_dispatcher},
+        {"grouped callback order", test_callback_order},
         {"explicit destruction", test_explicit_destruction},
         {"skipped destruction", test_skipped_destruction},
         {"registration failure", test_registration_failure},
-        {"callback before registration returns", test_callback_before_registration_returns},
-        {"callback removes record from middle", test_callback_removes_record_from_middle},
-        {"concurrent registration and execution", test_concurrent_registration_and_execution},
+        {"allocation failure", test_allocation_failure},
+        {"nested registration", test_nested_registration},
+        {"explicit nested registration", test_explicit_nested_registration},
+        {"dispatcher finishes during registration", test_dispatcher_finishes_during_registration},
+        {"registration after teardown", test_registration_after_teardown},
+        {"concurrent registration", test_concurrent_registration},
+        {"registration during teardown", test_registration_during_teardown},
     };
-
     for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
         pid_t pid = fork();
         if (pid < 0) {
@@ -97,8 +111,10 @@ int main(void)
         if (pid == 0) {
             alarm(30);
             tests[i].run();
-            if (atomic_load(&allocations) != 0 || count != 0) {
-                fprintf(stderr, "%s left live records or runtime callbacks\n", tests[i].name);
+            if (atomic_load(&allocations) != 0 || count != 0 ||
+                atomic_load(&successful_dispatchers) != 1) {
+                fprintf(stderr, "%s left records/callbacks or registered multiple dispatchers\n",
+                    tests[i].name);
                 abort();
             }
             exit(0);
@@ -115,9 +131,17 @@ int main(void)
 
 void *__wrap_malloc(size_t size)
 {
+    if (fail_next_allocation) {
+        fail_next_allocation = false;
+        return NULL;
+    }
     void *ptr = __real_malloc(size);
     if (ptr != NULL) {
         atomic_fetch_add(&allocations, 1);
+    }
+    if (pause_next_allocation) {
+        pause_next_allocation = false;
+        pause_allocation();
     }
     return ptr;
 }
@@ -132,46 +156,60 @@ void __wrap_free(void *ptr)
 
 int __real___cxa_atexit(void (*fn)(void *), void *obj, void *dso)
 {
-    (void)dso;
-    if (fail_registration) {
-        return -1;
+    if (fn != count_call) {
+        atomic_fetch_add(&dispatcher_attempts, 1);
+        if (fail_registration) {
+            return -1;
+        }
+        if (obj != NULL) {
+            abort();
+        }
+        dispatcher_dso = dso;
+        atomic_fetch_add(&successful_dispatchers, 1);
     }
     if (call_immediately) {
         fn(obj);
         return 0;
     }
-    for (unsigned i = 0; i < callbacks_before_registration; i++) {
-        if (!run_one()) {
-            abort();
-        }
-    }
     pthread_mutex_lock(&runtime_lock);
-    if (count == 4096) {
+    if (count == sizeof(callbacks) / sizeof(callbacks[0])) {
         abort();
     }
     callbacks[count].fn = fn;
     callbacks[count++].obj = obj;
     pthread_mutex_unlock(&runtime_lock);
-    if (synchronize_registration) {
-        pause_registration_return();
-    }
     return 0;
+}
+
+static void test_single_dispatcher(void)
+{
+    char dso;
+    if (__wrap___cxa_atexit(count_call, (void *)(intptr_t)1, &dso) != 0) {
+        abort();
+    }
+    register_destructor(2);
+    register_destructor(3);
+    if (atomic_load(&dispatcher_attempts) != 1 || count != 1 || dispatcher_dso != &dso) {
+        abort();
+    }
+    run_all();
+    if (atomic_load(&calls) != 3 || order[0] != 3 || order[1] != 2 || order[2] != 1) {
+        abort();
+    }
 }
 
 static void test_callback_order(void)
 {
     register_destructor(1);
-    // An application callback interleaved between library callbacks.
     if (__real___cxa_atexit(count_call, (void *)(intptr_t)2, NULL) != 0) {
         abort();
     }
     register_destructor(3);
-    if (atomic_load(&allocations) != 2) {
+    if (count != 2) {
         abort();
     }
-
     run_all();
-    if (atomic_load(&calls) != 3 || order[0] != 3 || order[1] != 2 || order[2] != 1) {
+    if (atomic_load(&calls) != 3 || order[0] != 2 || order[1] != 3 || order[2] != 1) {
         abort();
     }
 }
@@ -180,14 +218,11 @@ static void test_explicit_destruction(void)
 {
     register_destructor(1);
     register_destructor(3);
-
     ddwaf_run_destructors();
     ddwaf_run_destructors();
-    // Destructors run once, but the runtime still owns their records.
-    if (atomic_load(&calls) != 2 || atomic_load(&allocations) != 2) {
+    if (atomic_load(&calls) != 2 || atomic_load(&allocations) != 0 || count != 1) {
         abort();
     }
-
     run_all();
     if (atomic_load(&calls) != 2 || order[0] != 3 || order[1] != 1) {
         abort();
@@ -198,7 +233,6 @@ static void test_skipped_destruction(void)
 {
     register_destructor(1);
     register_destructor(3);
-
     ddwaf_skip_destructors();
     run_all();
     if (atomic_load(&calls) != 0) {
@@ -208,68 +242,131 @@ static void test_skipped_destruction(void)
 
 static void test_registration_failure(void)
 {
-    register_destructor(1);
     fail_registration = true;
-
-    if (__wrap___cxa_atexit(count_call, (void *)(intptr_t)3, NULL) == 0) {
+    if (__wrap___cxa_atexit(count_call, NULL, NULL) == 0 || count != 0 ||
+        atomic_load(&allocations) != 0) {
         abort();
     }
-    // Only the first registration's record and callback should remain.
-    if (atomic_load(&allocations) != 1 || count != 1 || atomic_load(&calls) != 0) {
+    fail_registration = false;
+    register_destructor(1);
+    // Once installed, the dispatcher needs no further CRT registrations.
+    fail_registration = true;
+    register_destructor(3);
+    if (atomic_load(&dispatcher_attempts) != 2 || count != 1) {
         abort();
     }
-
     run_all();
-    if (atomic_load(&calls) != 1 || order[0] != 1) {
+    if (atomic_load(&calls) != 2 || order[0] != 3 || order[1] != 1) {
         abort();
     }
 }
 
-static void test_callback_before_registration_returns(void)
+static void test_allocation_failure(void)
+{
+    fail_next_allocation = true;
+    if (__wrap___cxa_atexit(count_call, NULL, NULL) == 0 || count != 0 ||
+        atomic_load(&allocations) != 0) {
+        abort();
+    }
+    register_destructor(1);
+    run_all();
+    if (atomic_load(&calls) != 1) {
+        abort();
+    }
+}
+
+static void test_nested_registration(void)
 {
     register_destructor(1);
+    if (__wrap___cxa_atexit(register_nested_destructor, (void *)(intptr_t)3, NULL) != 0) {
+        abort();
+    }
+    run_all();
+    if (atomic_load(&calls) != 3 || order[0] != 3 || order[1] != 2 || order[2] != 1) {
+        abort();
+    }
+}
+
+static void test_explicit_nested_registration(void)
+{
+    register_destructor(1);
+    if (__wrap___cxa_atexit(register_nested_destructor, (void *)(intptr_t)3, NULL) != 0) {
+        abort();
+    }
+    ddwaf_run_destructors();
+    if (atomic_load(&calls) != 3 || atomic_load(&allocations) != 0 || order[0] != 3 ||
+        order[1] != 2 || order[2] != 1) {
+        abort();
+    }
+    run_all();
+    if (atomic_load(&calls) != 3) {
+        abort();
+    }
+}
+
+static void test_dispatcher_finishes_during_registration(void)
+{
     call_immediately = true;
-
-    register_destructor(3);
-    // The second record has already been consumed before its registrar returns.
-    if (atomic_load(&allocations) != 1 || atomic_load(&calls) != 1 || order[0] != 3) {
+    if (__wrap___cxa_atexit(count_call, NULL, NULL) == 0 || atomic_load(&calls) != 0 ||
+        atomic_load(&allocations) != 0) {
         abort();
     }
-
-    run_all();
-    if (atomic_load(&calls) != 2 || order[1] != 1) {
+    if (__wrap___cxa_atexit(count_call, NULL, NULL) == 0 ||
+        atomic_load(&dispatcher_attempts) != 1) {
         abort();
     }
 }
 
-static void test_callback_removes_record_from_middle(void)
+static void test_registration_after_teardown(void)
 {
     register_destructor(1);
-    register_destructor(2);
-    callbacks_before_registration = 2;
-
-    // The gate's list is 3 -> 2 -> 1 while registration 3 is in progress.
-    // Execute 2, then 1, before the runtime accepts 3. Removing 2 must repair
-    // both neighbors, so that removing 1 next still leaves 3 intact.
-    register_destructor(3);
-    if (atomic_load(&allocations) != 1 || atomic_load(&calls) != 2 || order[0] != 2 ||
-        order[1] != 1) {
-        abort();
-    }
-
     run_all();
-    if (atomic_load(&calls) != 3 || order[2] != 3) {
+    if (__wrap___cxa_atexit(count_call, NULL, NULL) == 0 || atomic_load(&calls) != 1 ||
+        atomic_load(&allocations) != 0 || count != 0) {
         abort();
     }
 }
 
-static void test_concurrent_registration_and_execution(void)
+static void test_concurrent_registration(void)
 {
-    for (unsigned i = 0; i < TOTAL_REGISTRATIONS; i++) {
-        payloads[i].id = i;
-        atomic_init(&payloads[i].calls, 0);
+    initialize_payloads();
+    pthread_t threads[REGISTRATION_THREADS];
+    for (unsigned i = 0; i < REGISTRATION_THREADS; i++) {
+        if (pthread_create(
+                &threads[i], NULL, register_many, &payloads[i * REGISTRATIONS_PER_THREAD]) != 0) {
+            abort();
+        }
     }
-    synchronize_registration = true;
+    for (unsigned i = 0; i < REGISTRATION_THREADS; i++) {
+        if (pthread_join(threads[i], NULL) != 0) {
+            abort();
+        }
+    }
+    if (count != 1 || atomic_load(&dispatcher_attempts) != 1) {
+        abort();
+    }
+    run_all();
+    for (unsigned i = 0; i < TOTAL_REGISTRATIONS; i++) {
+        if (payloads[i].result != 0 || atomic_load(&payloads[i].calls) != 1) {
+            abort();
+        }
+    }
+}
+
+static void test_registration_during_teardown(void)
+{
+    initialize_payloads();
+    overlap_teardown = true;
+    if (__wrap___cxa_atexit(hold_dispatcher_open, NULL, NULL) != 0) {
+        abort();
+    }
+    pthread_t runtime;
+    if (pthread_create(&runtime, NULL, run_runtime, NULL) != 0) {
+        abort();
+    }
+    pthread_mutex_lock(&pause_lock);
+    while (!dispatcher_active) { pthread_cond_wait(&pause_condition, &pause_lock); }
+    pthread_mutex_unlock(&pause_lock);
 
     pthread_t threads[REGISTRATION_THREADS];
     for (unsigned i = 0; i < REGISTRATION_THREADS; i++) {
@@ -278,41 +375,35 @@ static void test_concurrent_registration_and_execution(void)
             abort();
         }
     }
-
     pthread_mutex_lock(&pause_lock);
     while (paused_registrations != REGISTRATION_THREADS) {
         pthread_cond_wait(&pause_condition, &pause_lock);
     }
-    pthread_mutex_unlock(&pause_lock);
-
-    // Both producers are still inside their first registration call. Execute
-    // those callbacks now, forcing reclamation before either call returns.
-    run_all();
-    if (atomic_load(&calls) != REGISTRATION_THREADS) {
-        abort();
-    }
-    for (unsigned i = 0; i < REGISTRATION_THREADS; i++) {
-        if (atomic_load(&payloads[i * REGISTRATIONS_PER_THREAD].calls) != 1) {
-            abort();
-        }
-    }
-
-    pthread_mutex_lock(&pause_lock);
-    release_registrations = true;
+    // Both producers have one accepted record and are inside another
+    // registration's allocation. Release them and the dispatcher together.
+    resume_teardown = true;
     pthread_cond_broadcast(&pause_condition);
     pthread_mutex_unlock(&pause_lock);
-
-    while (atomic_load(&calls) != TOTAL_REGISTRATIONS) { run_one(); }
 
     for (unsigned i = 0; i < REGISTRATION_THREADS; i++) {
         if (pthread_join(threads[i], NULL) != 0) {
             abort();
         }
-    }
-    for (unsigned i = 0; i < TOTAL_REGISTRATIONS; i++) {
-        if (atomic_load(&payloads[i].calls) != 1) {
+        if (payloads[i * REGISTRATIONS_PER_THREAD].result != 0) {
             abort();
         }
+    }
+    if (pthread_join(runtime, NULL) != 0) {
+        abort();
+    }
+    for (unsigned i = 0; i < TOTAL_REGISTRATIONS; i++) {
+        unsigned expected = payloads[i].result == 0 ? 1 : 0;
+        if (atomic_load(&payloads[i].calls) != expected) {
+            abort();
+        }
+    }
+    if (atomic_load(&dispatcher_attempts) != 1) {
+        abort();
     }
 }
 
@@ -325,21 +416,17 @@ static void register_destructor(int id)
 
 static void run_all(void)
 {
-    while (run_one()) {}
-}
-
-static bool run_one(void)
-{
-    pthread_mutex_lock(&runtime_lock);
-    if (count == 0) {
+    for (;;) {
+        pthread_mutex_lock(&runtime_lock);
+        if (count == 0) {
+            pthread_mutex_unlock(&runtime_lock);
+            return;
+        }
+        void (*fn)(void *) = callbacks[--count].fn;
+        void *obj = callbacks[count].obj;
         pthread_mutex_unlock(&runtime_lock);
-        return false;
+        fn(obj);
     }
-    void (*fn)(void *) = callbacks[--count].fn;
-    void *obj = callbacks[count].obj;
-    pthread_mutex_unlock(&runtime_lock);
-    fn(obj);
-    return true;
 }
 
 static void count_call(void *arg)
@@ -350,37 +437,63 @@ static void count_call(void *arg)
     }
 }
 
-static void *register_many(void *arg)
+static void register_nested_destructor(void *arg)
 {
-    struct registration_payload *batch = arg;
-    for (unsigned i = 0; i < REGISTRATIONS_PER_THREAD; i++) {
-        if (__wrap___cxa_atexit(count_unique_call, &batch[i], NULL) != 0) {
-            abort();
-        }
+    count_call(arg);
+    register_destructor(2);
+}
+
+static void initialize_payloads(void)
+{
+    for (unsigned i = 0; i < TOTAL_REGISTRATIONS; i++) {
+        payloads[i].id = i;
+        payloads[i].result = -1;
+        atomic_init(&payloads[i].calls, 0);
     }
-    return NULL;
 }
 
 static void count_unique_call(void *arg)
 {
     struct registration_payload *payload = arg;
     if (payload == NULL || payload->id >= TOTAL_REGISTRATIONS ||
-        payload != &payloads[payload->id]) {
-        abort();
-    }
-    if (atomic_fetch_add(&payload->calls, 1) != 0) {
+        payload != &payloads[payload->id] || atomic_fetch_add(&payload->calls, 1) != 0) {
         abort();
     }
     atomic_fetch_add(&calls, 1);
 }
 
-static void pause_registration_return(void)
+static void *register_many(void *arg)
+{
+    struct registration_payload *batch = arg;
+    for (unsigned i = 0; i < REGISTRATIONS_PER_THREAD; i++) {
+        pause_next_allocation = overlap_teardown && i == 1;
+        batch[i].result = __wrap___cxa_atexit(count_unique_call, &batch[i], NULL);
+    }
+    return NULL;
+}
+
+static void hold_dispatcher_open(void *arg)
+{
+    (void)arg;
+    pthread_mutex_lock(&pause_lock);
+    dispatcher_active = true;
+    pthread_cond_broadcast(&pause_condition);
+    while (!resume_teardown) { pthread_cond_wait(&pause_condition, &pause_lock); }
+    pthread_mutex_unlock(&pause_lock);
+}
+
+static void pause_allocation(void)
 {
     pthread_mutex_lock(&pause_lock);
-    if (!release_registrations) {
-        paused_registrations++;
-        pthread_cond_broadcast(&pause_condition);
-        while (!release_registrations) { pthread_cond_wait(&pause_condition, &pause_lock); }
-    }
+    paused_registrations++;
+    pthread_cond_broadcast(&pause_condition);
+    while (!resume_teardown) { pthread_cond_wait(&pause_condition, &pause_lock); }
     pthread_mutex_unlock(&pause_lock);
+}
+
+static void *run_runtime(void *arg)
+{
+    (void)arg;
+    run_all();
+    return NULL;
 }

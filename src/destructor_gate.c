@@ -29,12 +29,13 @@
 //   detaches the DLL, and by then ExitProcess has terminated the other threads.
 //   In objects that aren't renamed (ddwaf.dll, the tests), the gate is unused.
 //
-// Each destructor is recorded, and the real registration function is handed a
-// thunk instead, so that the runtime still runs the entries in the same order
-// and at the same time as before, and the thunk decides whether the destructor
-// runs. The thunk unlinks and frees its record before invoking the destructor.
-// Explicit destruction keeps the records until those runtime thunks consume
-// them, including when the destructor has already run or is skipped.
+// The first intercepted registration installs one runtime dispatcher. All
+// destructors go on our own stack and run newest first, including destructors
+// registered by another destructor. This preserves order within the gated
+// library, but groups its destructors at the first registration's position in
+// the runtime's callback table, changing interleaving with application callbacks.
+// Explicit destruction drains the same stack. The runtime holds no pointers
+// to individual records, so either path can pop and free them immediately.
 //
 // The gate itself must not have static objects with non-trivial destructors:
 // all of its state is plain C data, accessed with C11 atomics.
@@ -59,20 +60,22 @@ struct destructor_call {
 
 struct gated_destructor {
     struct destructor_call call;
-    struct gated_destructor *prev;
     struct gated_destructor *next;
-    bool done;
 };
 
-// Most recent registration first; all list access is protected by this lock.
+enum dispatcher_state { UNREGISTERED, REGISTERING, REGISTERED };
+
+// The list and runtime_finished are protected by registrations_lock.
 static struct gated_destructor *registrations = NULL;
 static atomic_flag registrations_lock = ATOMIC_FLAG_INIT;
+static _Atomic int dispatcher = UNREGISTERED;
+static bool runtime_finished = false;
 static _Atomic bool skip = false;
 
-static struct gated_destructor *allocate_registration(destructor_fn fn, void *obj);
-static void link_registration(struct gated_destructor *rec);
-static void unlink_registration(struct gated_destructor *rec);
-static bool claim_newest_pending(struct destructor_call *call);
+static int record_registration(destructor_fn fn, void *obj, void *dso);
+static int ensure_runtime_dispatcher(void *dso);
+static int register_runtime_dispatcher(void *dso);
+static void run_registered_destructors(bool explicit_run);
 static void call_destructor(const struct destructor_call *call);
 static void lock_registrations(void);
 static void unlock_registrations(void);
@@ -83,11 +86,7 @@ void ddwaf_run_destructors(void)
 {
     ddwaf_skip_destructors();
 
-    // Restart from the newest registration after each destructor: one of them
-    // may register new entries, which must run before the older ones, as the
-    // runtime would run them.
-    struct destructor_call call;
-    while (claim_newest_pending(&call)) { call_destructor(&call); }
+    run_registered_destructors(true);
 }
 
 #  if defined(__linux__)
@@ -99,53 +98,25 @@ void ddwaf_run_destructors(void)
 extern int __real___cxa_atexit(destructor_fn fn, void *obj, void *dso);
 extern char __dso_handle __attribute__((visibility("hidden")));
 
-static void run_gated_destructor(void *arg);
+static void run_gated_destructors(void *arg);
 
 __attribute__((visibility("hidden"))) int __wrap___cxa_atexit(
     destructor_fn fn, void *obj, void *dso)
-{
-    struct gated_destructor *rec = allocate_registration(fn, obj);
-    if (rec == NULL) {
-        return __real___cxa_atexit(fn, obj, dso);
-    }
-
-    // Publish before registering: libc may invoke the thunk on another thread
-    // before __real___cxa_atexit returns. On success, only the thunk owns rec.
-    lock_registrations();
-    link_registration(rec);
-    unlock_registrations();
-
-    // Registered with the same DSO handle, so that libc still removes the
-    // entry (running it) at dlclose().
-    const int rc = __real___cxa_atexit(run_gated_destructor, rec, dso);
-    if (rc != 0) {
-        // No thunk will run for a failed registration.
-        lock_registrations();
-        unlink_registration(rec);
-        unlock_registrations();
-        free(rec);
-    }
-    return rc;
-}
+{ return record_registration(fn, obj, dso); }
 
 int ddwaf_register_ungated_destructor(void (*fn)(void *), void *obj)
+{ return __real___cxa_atexit(fn, obj, &__dso_handle); }
+
+static int register_runtime_dispatcher(void *dso)
 {
-    return __real___cxa_atexit(fn, obj, &__dso_handle);
+    // Keep the first registration's DSO handle so dlclose runs the dispatcher.
+    return __real___cxa_atexit(run_gated_destructors, NULL, dso);
 }
 
-// The thunk registered with libc in place of each destructor.
-static void run_gated_destructor(void *arg)
+static void run_gated_destructors(void *arg)
 {
-    struct gated_destructor *rec = arg;
-    lock_registrations();
-    struct destructor_call call = rec->call;
-    const bool run = !rec->done && !atomic_load_explicit(&skip, memory_order_acquire);
-    unlink_registration(rec);
-    unlock_registrations();
-    free(rec);
-    if (run) {
-        call_destructor(&call);
-    }
+    (void)arg;
+    run_registered_destructors(false);
 }
 
 static void call_destructor(const struct destructor_call *call) { call->fn(call->obj); }
@@ -153,60 +124,23 @@ static void call_destructor(const struct destructor_call *call) { call->fn(call-
 #  else // _MSC_VER
 
 static int real_atexit(_onexit_t fn);
-static int __cdecl run_newest_gated_destructor(void);
+static int __cdecl run_gated_destructors(void);
 
 // Where the atexit calls of ddwaf_static.lib's objects go. The name is at most
 // 7 characters long (8 with the underscore that x86 prepends), so that it fits,
 // like atexit, in the symbol table entry itself: this lets
 // cmake/coff_rename_syms.ps1 rename atexit in place.
-int __cdecl dd_atx(destructor_fn fn)
-{
-    struct gated_destructor *rec = allocate_registration(fn, NULL);
-    if (rec == NULL) {
-        return real_atexit((_onexit_t)fn);
-    }
+int __cdecl dd_atx(destructor_fn fn) { return record_registration(fn, NULL, NULL); }
 
-    const int rc = real_atexit(run_newest_gated_destructor);
-    if (rc == 0) {
-        // The thunk has no argument: publish only successful registrations,
-        // so an earlier thunk can't consume a record whose registration fails.
-        lock_registrations();
-        link_registration(rec);
-        unlock_registrations();
-    } else {
-        free(rec);
-    }
-    return rc;
+static int register_runtime_dispatcher(void *dso)
+{
+    (void)dso;
+    return real_atexit(run_gated_destructors);
 }
 
-// The thunk registered with the CRT in place of each destructor. atexit
-// handlers take no argument, so the thunk can't be told which destructor it
-// stands for. Each call consumes the newest record, even when its destructor
-// is skipped or has already run explicitly. The order is only uncertain between
-// destructors registered concurrently, by different threads, whose relative
-// order doesn't matter.
-static int __cdecl run_newest_gated_destructor(void)
+static int __cdecl run_gated_destructors(void)
 {
-    // A thunk may run before its registering thread has published the record.
-    // Never hold the list lock while calling the CRT: it may hold its own
-    // termination lock while invoking us.
-    struct gated_destructor *rec;
-    for (;;) {
-        lock_registrations();
-        rec = registrations;
-        if (rec != NULL) {
-            break;
-        }
-        unlock_registrations();
-    }
-    struct destructor_call call = rec->call;
-    const bool run = !rec->done && !atomic_load_explicit(&skip, memory_order_acquire);
-    unlink_registration(rec);
-    unlock_registrations();
-    free(rec);
-    if (run) {
-        call_destructor(&call);
-    }
+    run_registered_destructors(false);
     return 0;
 }
 
@@ -218,61 +152,75 @@ static void call_destructor(const struct destructor_call *call) { call->fn(); }
 
 #  endif
 
-static struct gated_destructor *allocate_registration(destructor_fn fn, void *obj)
+static int record_registration(destructor_fn fn, void *obj, void *dso)
 {
     struct gated_destructor *rec = malloc(sizeof(*rec));
     if (rec == NULL) {
-        return NULL;
+        return -1;
     }
 
     rec->call.fn = fn;
     rec->call.obj = obj;
-    rec->done = false;
-    return rec;
-}
-
-// Called with the list lock held.
-static void link_registration(struct gated_destructor *rec)
-{
-    rec->prev = NULL;
-    rec->next = registrations;
-    if (registrations != NULL) {
-        registrations->prev = rec;
+    int rc = ensure_runtime_dispatcher(dso);
+    if (rc != 0) {
+        free(rec);
+        return rc;
     }
-    registrations = rec;
-}
 
-// Linux callbacks carry their record, which needn't be the head when
-// registrations on different threads reach libc in a different order.
-// Called with the list lock held.
-static void unlink_registration(struct gated_destructor *rec)
-{
-    if (rec->prev != NULL) {
-        rec->prev->next = rec->next;
-    } else {
-        registrations = rec->next;
-    }
-    if (rec->next != NULL) {
-        rec->next->prev = rec->prev;
-    }
-}
-
-// Claim a pending destructor, retaining its record for the runtime's thunk.
-// Copy under the lock so no caller retains a record that a thunk could free.
-static bool claim_newest_pending(struct destructor_call *call)
-{
     lock_registrations();
-    struct gated_destructor *rec = registrations;
-    while (rec != NULL && rec->done) {
-        rec = rec->next;
+    if (runtime_finished) {
+        // The dispatcher may finish while another thread is registering.
+        // Reject late records rather than leave them with no future consumer.
+        unlock_registrations();
+        free(rec);
+        return -1;
     }
-    const bool found = rec != NULL;
-    if (found) {
-        rec->done = true;
-        *call = rec->call;
-    }
+    rec->next = registrations;
+    registrations = rec;
     unlock_registrations();
-    return found;
+    return 0;
+}
+
+static int ensure_runtime_dispatcher(void *dso)
+{
+    for (;;) {
+        int state = atomic_load_explicit(&dispatcher, memory_order_acquire);
+        if (state == REGISTERED) {
+            return 0;
+        }
+        if (state == UNREGISTERED && atomic_compare_exchange_weak_explicit(&dispatcher, &state,
+                                         REGISTERING, memory_order_acq_rel, memory_order_acquire)) {
+            // Never hold our list lock when entering the CRT: Windows may
+            // invoke the dispatcher while holding its termination lock.
+            int rc = register_runtime_dispatcher(dso);
+            atomic_store_explicit(
+                &dispatcher, rc == 0 ? REGISTERED : UNREGISTERED, memory_order_release);
+            return rc;
+        }
+    }
+}
+
+static void run_registered_destructors(bool explicit_run)
+{
+    for (;;) {
+        lock_registrations();
+        struct gated_destructor *rec = registrations;
+        if (rec == NULL) {
+            if (!explicit_run) {
+                runtime_finished = true;
+            }
+            unlock_registrations();
+            return;
+        }
+        registrations = rec->next;
+        struct destructor_call call = rec->call;
+        bool run = explicit_run || !atomic_load_explicit(&skip, memory_order_acquire);
+        unlock_registrations();
+        free(rec);
+        if (run) {
+            call_destructor(&call);
+        }
+    }
 }
 
 static void lock_registrations(void)
@@ -281,9 +229,7 @@ static void lock_registrations(void)
 }
 
 static void unlock_registrations(void)
-{
-    atomic_flag_clear_explicit(&registrations_lock, memory_order_release);
-}
+{ atomic_flag_clear_explicit(&registrations_lock, memory_order_release); }
 
 #else
 

@@ -79,9 +79,9 @@ Test-Expect 'dll: skip, then exit' '^EXIT \| PROBE alive$' $DllHarness '--skip -
 Test-Expect 'dll: run, then exit' '^EXIT$' $DllHarness '--run'
 Test-Expect 'dll: skip, run, then exit' '^EXIT$' $DllHarness '--skip --run'
 
-# Function-local statics are registered after the probe, so they are destroyed
-# before it runs, unless skipped.
-Test-Expect 'static: destructors run at exit by default' '^EXIT \| PROBE destroyed' $StaticHarness '--probe'
+# The single dispatcher is registered before main's probe, which therefore
+# runs before the static library's destructor batch.
+Test-Expect 'static: application probe runs before the destructor batch' '^EXIT \| PROBE alive' $StaticHarness '--probe'
 Test-Expect 'static: skip, then exit' '^EXIT \| PROBE alive$' $StaticHarness '--skip --probe'
 Test-Expect 'static: run, then exit' '^EXIT$' $StaticHarness '--run'
 Test-Expect 'static: run, destructors ran before exit' '^EXIT \| PROBE destroyed' $StaticHarness '--run --probe'

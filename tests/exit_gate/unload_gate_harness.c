@@ -80,8 +80,8 @@ static void run_mode(const char *path)
         if (mode & 2) {
             run();
             run();
-            // The runtime's thunks still reference these records.
-            if (out.allocations == 0 || out.callbacks != 3) {
+            // Explicit destruction owns the records and reclaims them now.
+            if (out.allocations != 0 || out.callbacks != 3) {
                 abort();
             }
         }
@@ -96,7 +96,7 @@ static void run_mode(const char *path)
             abort();
 #endif
             // Keep out alive until exit, when the runtime owns cleanup.
-            if (out.allocations == 0) {
+            if (!(mode & 2) && out.allocations == 0) {
                 abort();
             }
             break;
@@ -107,12 +107,18 @@ static void run_mode(const char *path)
                 mode, i, out.allocations, out.callbacks, expected);
             abort();
         }
+        if (expected == 3 && (out.order[0] != 2 || out.order[1] != 3 || out.order[2] != 1)) {
+            abort();
+        }
     }
 }
 
 static void check_at_exit(void)
 {
     if (out.allocations != 0 || out.callbacks != (mode == 1 ? 0 : 3)) {
+        abort();
+    }
+    if (mode != 1 && (out.order[0] != 2 || out.order[1] != 3 || out.order[2] != 1)) {
         abort();
     }
 }

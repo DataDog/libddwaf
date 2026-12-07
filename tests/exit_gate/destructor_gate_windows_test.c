@@ -30,9 +30,9 @@ static int observed_order[4];
 static unsigned observed_count;
 static int expected_order[4];
 static unsigned expected_count;
-static HANDLE early_thread;
-static HANDLE early_started;
 static _onexit_t early_callback;
+static unsigned dispatcher_attempts;
+static unsigned expected_attempts = 1;
 
 static void test_callback_order(void);
 static void test_skipped_destruction(void);
@@ -41,6 +41,7 @@ static void test_skip_then_explicit_destruction(void);
 static void test_nested_registration(void);
 static void test_registration_failure(void);
 static void test_callback_during_registration(void);
+static void test_registration_after_teardown(void);
 static bool run_child(const char *executable, unsigned scenario);
 static void check_after_callbacks(void);
 static void expect_order(const int *order, unsigned count);
@@ -50,6 +51,7 @@ static void second_destructor(void);
 static void application_callback(void);
 static void nested_destructor(void);
 static void register_nested_destructor(void);
+static void register_after_teardown(void);
 static DWORD WINAPI run_early_callback(void *arg);
 
 static const struct {
@@ -63,6 +65,7 @@ static const struct {
     {"nested registration", test_nested_registration},
     {"registration failure", test_registration_failure},
     {"callback during registration", test_callback_during_registration},
+    {"registration after teardown", test_registration_after_teardown},
 };
 
 int main(int argc, char **argv)
@@ -115,6 +118,7 @@ void gate_test_free(void *ptr)
 
 _onexit_t __cdecl gate_test_onexit(_onexit_t fn)
 {
+    dispatcher_attempts++;
     if (fail_next_registration) {
         fail_next_registration = false;
         return NULL;
@@ -122,14 +126,16 @@ _onexit_t __cdecl gate_test_onexit(_onexit_t fn)
     if (execute_next_registration_early) {
         execute_next_registration_early = false;
         early_callback = fn;
-        early_started = CreateEventA(NULL, TRUE, FALSE, NULL);
-        early_thread = CreateThread(NULL, 0, run_early_callback, NULL, 0, NULL);
-        if (early_started == NULL || early_thread == NULL) {
+        HANDLE thread = CreateThread(NULL, 0, run_early_callback, NULL, 0, NULL);
+        if (thread == NULL) {
             abort();
         }
-        if (WaitForSingleObject(early_started, 10000) != WAIT_OBJECT_0) {
+        // Force the dispatcher to finish before registration returns. It
+        // must not wait for an individual record to be published.
+        if (WaitForSingleObject(thread, 10000) != WAIT_OBJECT_0) {
             abort();
         }
+        CloseHandle(thread);
         return fn;
     }
     return _onexit(fn);
@@ -137,7 +143,7 @@ _onexit_t __cdecl gate_test_onexit(_onexit_t fn)
 
 static void test_callback_order(void)
 {
-    const int expected[] = {3, 2, 1};
+    const int expected[] = {2, 3, 1};
     expect_order(expected, 3);
     if (dd_atx(first_destructor) != 0) {
         abort();
@@ -182,7 +188,7 @@ static void test_explicit_destruction(void)
 
     ddwaf_run_destructors();
     ddwaf_run_destructors();
-    if (observed_count != 2 || atomic_load(&allocations) != 2) {
+    if (observed_count != 2 || atomic_load(&allocations) != 0) {
         abort();
     }
 }
@@ -204,14 +210,14 @@ static void test_skip_then_explicit_destruction(void)
     ddwaf_skip_destructors();
     ddwaf_run_destructors();
     ddwaf_run_destructors();
-    if (observed_count != 2 || atomic_load(&allocations) != 2) {
+    if (observed_count != 2 || atomic_load(&allocations) != 0) {
         abort();
     }
 }
 
 static void test_nested_registration(void)
 {
-    const int expected[] = {3, 4, 2, 1};
+    const int expected[] = {2, 3, 4, 1};
     expect_order(expected, 4);
     if (dd_atx(first_destructor) != 0) {
         abort();
@@ -228,6 +234,7 @@ static void test_registration_failure(void)
 {
     const int expected[] = {1};
     expect_order(expected, 1);
+    expected_attempts = 2;
     fail_next_registration = true;
     if (dd_atx(second_destructor) == 0 || atomic_load(&allocations) != 0) {
         abort();
@@ -239,22 +246,21 @@ static void test_registration_failure(void)
 
 static void test_callback_during_registration(void)
 {
-    const int expected[] = {1, 3, 2};
-    expect_order(expected, 3);
     execute_next_registration_early = true;
-    if (dd_atx(first_destructor) != 0) {
+    if (dd_atx(first_destructor) == 0 || dd_atx(second_destructor) == 0 || observed_count != 0 ||
+        atomic_load(&allocations) != 0) {
         abort();
     }
-    if (WaitForSingleObject(early_thread, 10000) != WAIT_OBJECT_0) {
-        abort();
-    }
-    CloseHandle(early_thread);
-    CloseHandle(early_started);
-    if (observed_count != 1 || atomic_load(&allocations) != 0) {
-        abort();
-    }
+}
 
-    if (atexit(application_callback) != 0) {
+static void test_registration_after_teardown(void)
+{
+    const int expected[] = {3, 1, 2};
+    expect_order(expected, 3);
+    if (atexit(register_after_teardown) != 0) {
+        abort();
+    }
+    if (dd_atx(first_destructor) != 0) {
         abort();
     }
     if (dd_atx(second_destructor) != 0) {
@@ -288,7 +294,8 @@ static bool run_child(const char *executable, unsigned scenario)
 
 static void check_after_callbacks(void)
 {
-    if (atomic_load(&allocations) != 0 || observed_count != expected_count ||
+    if (dispatcher_attempts != expected_attempts || atomic_load(&allocations) != 0 ||
+        observed_count != expected_count ||
         memcmp(observed_order, expected_order, expected_count * sizeof(int)) != 0) {
         fprintf(stderr, "Windows destructor gate: %d live records, %u callbacks (expected %u)\n",
             atomic_load(&allocations), observed_count, expected_count);
@@ -323,10 +330,17 @@ static void register_nested_destructor(void)
     }
 }
 
+static void register_after_teardown(void)
+{
+    if (dd_atx(nested_destructor) == 0 || atomic_load(&allocations) != 0) {
+        abort();
+    }
+    record_call(2);
+}
+
 static DWORD WINAPI run_early_callback(void *arg)
 {
     (void)arg;
-    SetEvent(early_started);
     early_callback();
     return 0;
 }

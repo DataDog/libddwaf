@@ -21,18 +21,22 @@ int allocations;
 struct observations *observed;
 
 struct counted_object {
+    int id;
     bool register_another;
     ~counted_object();
 };
 
-counted_object first{false};
-counted_object second{true};
+counted_object first{1, false};
+counted_object second{2, true};
 
 counted_object::~counted_object()
 {
-    observed->callbacks++;
+    if (observed->callbacks == 3) {
+        std::abort();
+    }
+    observed->order[observed->callbacks++] = id;
     if (register_another) {
-        static counted_object nested{false};
+        static counted_object nested{3, false};
         (void)nested;
     }
 }

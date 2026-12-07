@@ -10,6 +10,7 @@
 struct observations {
     int allocations;
     int callbacks;
+    int order[3];
 };
 
 #endif

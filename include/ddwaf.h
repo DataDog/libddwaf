@@ -1306,6 +1306,11 @@ bool ddwaf_set_log_cb(ddwaf_log_cb cb, DDWAF_LOG_LEVEL min_level);
  * The objects are still leaked if the library is later unloaded (dlclose);
  * call ddwaf_run_destructors before unloading it to reclaim them.
  *
+ * On supported platforms, the library's destructors run as one batch at the
+ * first intercepted registration's position in the runtime callback table.
+ * Reverse registration order within the library is preserved, but ordering
+ * relative to application callbacks may change even if neither API is called.
+ *
  * @note This function is thread-safe and can be called at any time, e.g. right
  *       after loading the library.
  * @note Only effective on Linux, and on Windows with the static library
