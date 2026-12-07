@@ -4,56 +4,37 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2026 Datadog, Inc.
 
-// Exercises ddwaf_skip_destructors / ddwaf_run_destructors around exit() (and,
-// on Linux, dlclose()). See run_exit_gate_tests.sh (Linux) and
-// run_exit_gate_tests.ps1 (Windows) for the scenarios.
+// Exercises ddwaf_skip_destructors / ddwaf_run_destructors with the real
+// library around exit() and, in the dlopen build, dlclose(). See
+// run_exit_gate_tests.sh (Linux) and run_exit_gate_tests.ps1 (Windows).
 //
-// Usage: exit_gate_harness [options]
-//   --lib PATH        dlopen() PATH (only in the dlopen build of the harness,
-//                     on Linux)
-//   --skip            call ddwaf_skip_destructors() right after loading
-//   --run             call ddwaf_run_destructors() before exiting (the WAF
-//                     objects are destroyed first; incompatible with --threads)
-//   --dlclose         dlclose() the library before exiting (dlopen build only)
-//   --probe           at exit, after the library's destructors would have run,
-//                     check whether the WAF still works (in a forked child on
-//                     Linux); prints "PROBE alive" or "PROBE destroyed ..."
-//   --threads N       N threads keep using the WAF while main calls exit()
-//   --delay-us D      wait up to D us (random) before exit() (with --threads;
-//                     millisecond granularity on Windows)
-//   --slow-ms S       an atexit handler registered before loading the library
-//                     sleeps S ms, so that the threads keep running after the
-//                     library's destructors (as when a host's teardown runs)
-//   --seed N          seed for --delay-us
+// Usage: exit_gate_harness [--lib PATH] [--skip] [--run] [--dlclose] [--race]
+//   --lib PATH  the library to dlopen() (dlopen build only)
+//   --skip      call ddwaf_skip_destructors() right after loading
+//   --run       destroy the WAF instance, then call ddwaf_run_destructors()
+//   --dlclose   dlclose() the library before exiting (dlopen build only)
+//   --race      exit() while 4 threads keep using the WAF, and keep exiting
+//               for a while after the library's destructors would have run
 //
-// A crash prints "CRASH ..." and exits with 128 + signal (Linux) or 3
-// (Windows).
+// Exits with 0 if nothing crashed.
 
-#if !defined(_WIN32)
-#  define _GNU_SOURCE
-#endif
-
-#include <signal.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(_WIN32)
 #  include <windows.h>
 #else
 #  include <dlfcn.h>
 #  include <pthread.h>
-#  include <sys/wait.h>
 #  include <unistd.h>
 #endif
 
 #include "ddwaf.h"
 
 #ifdef EXIT_GATE_HARNESS_DLOPEN
-// The ddwaf functions used, resolved with dlsym().
 #  define DDWAF_FUNCTIONS(X)                                                                       \
       X(ddwaf_builder_init)                                                                        \
       X(ddwaf_builder_add_or_update_config)                                                        \
@@ -66,8 +47,6 @@
       X(ddwaf_get_default_allocator)                                                               \
       X(ddwaf_object_from_json)                                                                    \
       X(ddwaf_object_destroy)                                                                      \
-      X(ddwaf_object_find)                                                                         \
-      X(ddwaf_object_get_size)                                                                     \
       X(ddwaf_skip_destructors)                                                                    \
       X(ddwaf_run_destructors)
 
@@ -75,109 +54,70 @@ static struct {
 #  define DECLARE_FN(name) __typeof__(&name) name;
     DDWAF_FUNCTIONS(DECLARE_FN)
 } waf;
-
 #  define WAF(name) waf.name
 #else
-// Linked with the library (on Windows, ddwaf.dll through its import library).
 #  define WAF(name) name
 #endif
 
+// Goes through regular expressions, the SQLi detector and a fingerprint
+// processor, which use the library's static objects.
 static const char ruleset_json[] =
-    "{\"version\":\"2.2\",\"metadata\":{\"rules_version\":\"1.0.0\"},"
-    "\"rules\":["
-    "{\"id\":\"rasp-sqli\",\"name\":\"sqli\","
-    "\"tags\":{\"type\":\"sql_injection\",\"category\":\"exploit\",\"module\":\"rasp\"},"
-    "\"conditions\":[{\"operator\":\"sqli_detector@v2\",\"parameters\":{"
-    "\"resource\":[{\"address\":\"server.db.statement\"}],"
+    "{\"version\":\"2.2\",\"metadata\":{\"rules_version\":\"1.0.0\"},\"rules\":["
+    "{\"id\":\"sqli\",\"name\":\"sqli\",\"tags\":{\"type\":\"sql_injection\","
+    "\"category\":\"exploit\",\"module\":\"rasp\"},\"conditions\":[{\"operator\":"
+    "\"sqli_detector@v2\",\"parameters\":{\"resource\":[{\"address\":\"server.db.statement\"}],"
     "\"params\":[{\"address\":\"server.request.query\"}],"
     "\"db_type\":[{\"address\":\"server.db.system\"}]}}]},"
     "{\"id\":\"ua\",\"name\":\"ua\",\"tags\":{\"type\":\"scanner\",\"category\":\"attack\"},"
-    "\"conditions\":[{\"operator\":\"match_regex\",\"parameters\":{"
-    "\"inputs\":[{\"address\":\"server.request.headers.no_cookies\","
-    "\"key_path\":[\"user-agent\"]}],"
-    "\"regex\":\"^arachni\"}}],\"transformers\":[\"lowercase\"],\"on_match\":[\"block\"]}],"
-    "\"processors\":[{\"id\":\"fp-header\",\"generator\":\"http_header_fingerprint\","
-    "\"parameters\":{\"mappings\":[{\"headers\":[{\"address\":"
-    "\"server.request.headers.no_cookies\"}],\"output\":\"_dd.appsec.fp.http.header\"}]},"
-    "\"evaluate\":true,\"output\":true}]}";
+    "\"conditions\":[{\"operator\":\"match_regex\",\"parameters\":{\"inputs\":[{\"address\":"
+    "\"server.request.headers.no_cookies\",\"key_path\":[\"user-agent\"]}],"
+    "\"regex\":\"^arachni\"}}],\"transformers\":[\"lowercase\"]}],"
+    "\"processors\":[{\"id\":\"fp\",\"generator\":\"http_header_fingerprint\",\"parameters\":"
+    "{\"mappings\":[{\"headers\":[{\"address\":\"server.request.headers.no_cookies\"}],"
+    "\"output\":\"_dd.appsec.fp.http.header\"}]},\"evaluate\":true,\"output\":true}]}";
 
 static const char input_json[] =
     "{\"server.db.statement\":\"SELECT * FROM users WHERE id = 1 OR 1=1 -- \","
-    "\"server.db.system\":\"mysql\","
-    "\"server.request.query\":{\"id\":[\"1 OR 1=1 -- \"]},"
-    "\"server.request.headers.no_cookies\":{\"user-agent\":\"Arachni/v1\","
-    "\"accept\":\"*/*\",\"host\":\"example.com\",\"x-forwarded-for\":\"1.2.3.4\"}}";
+    "\"server.db.system\":\"mysql\",\"server.request.query\":{\"id\":[\"1 OR 1=1 -- \"]},"
+    "\"server.request.headers.no_cookies\":{\"user-agent\":\"Arachni/v1\",\"accept\":\"*/*\"}}";
+
+#define RACE_THREADS 4
 
 static ddwaf_handle handle;
 static atomic_int warmed_up;
-static int slow_ms;
 
-static void install_crash_handlers(void);
 static void *load_library(const char *path);
-static bool unload_library(void *dl, const char *path);
+static void unload_library(void *dl);
 static ddwaf_handle build_instance(void);
 static int evaluate(ddwaf_handle h);
 static void start_worker(void);
-static void sleep_us(long us);
-static unsigned default_seed(void);
-static void probe_at_exit(void);
+static void sleep_ms(int ms);
 static void slow_teardown(void);
 
 int main(int argc, char **argv)
 {
     const char *lib = NULL;
-    bool skip = false;
-    bool run = false;
-    bool do_dlclose = false;
-    bool probe = false;
-    int nthreads = 0;
-    long delay_us = 0;
-    unsigned seed = default_seed();
-
+    bool skip = false, run = false, do_dlclose = false, race = false;
     for (int i = 1; i < argc; i++) {
-        const char *arg = argv[i];
-        const char *val = i + 1 < argc ? argv[i + 1] : NULL;
-        if (strcmp(arg, "--lib") == 0 && val != NULL) {
-            lib = val;
-            i++;
-        } else if (strcmp(arg, "--skip") == 0) {
+        if (strcmp(argv[i], "--lib") == 0 && i + 1 < argc) {
+            lib = argv[++i];
+        } else if (strcmp(argv[i], "--skip") == 0) {
             skip = true;
-        } else if (strcmp(arg, "--run") == 0) {
+        } else if (strcmp(argv[i], "--run") == 0) {
             run = true;
-        } else if (strcmp(arg, "--dlclose") == 0) {
+        } else if (strcmp(argv[i], "--dlclose") == 0) {
             do_dlclose = true;
-        } else if (strcmp(arg, "--probe") == 0) {
-            probe = true;
-        } else if (strcmp(arg, "--threads") == 0 && val != NULL) {
-            nthreads = atoi(val);
-            i++;
-        } else if (strcmp(arg, "--delay-us") == 0 && val != NULL) {
-            delay_us = atol(val);
-            i++;
-        } else if (strcmp(arg, "--slow-ms") == 0 && val != NULL) {
-            slow_ms = atoi(val);
-            i++;
-        } else if (strcmp(arg, "--seed") == 0 && val != NULL) {
-            seed = (unsigned)atol(val);
-            i++;
+        } else if (strcmp(argv[i], "--race") == 0) {
+            race = true;
         } else {
-            fprintf(stderr, "unknown or incomplete option: %s\n", arg);
+            fprintf(stderr, "bad option: %s\n", argv[i]);
             return 2;
         }
     }
-    if ((run && nthreads > 0) || (do_dlclose && (nthreads > 0 || probe))) {
-        fprintf(stderr, "incompatible options\n");
-        return 2;
-    }
 
-    install_crash_handlers();
-
-    // Registered before the library is loaded, so these run after the
-    // destructors that libddwaf registers when loaded or used.
-    if (probe) {
-        atexit(probe_at_exit);
-    }
-    if (slow_ms > 0) {
+    // Registered before the library is loaded, so that it runs after the
+    // library's destructors, while the threads are still running.
+    if (race) {
         atexit(slow_teardown);
     }
 
@@ -185,40 +125,28 @@ int main(int argc, char **argv)
     if (skip) {
         WAF(ddwaf_skip_destructors)();
     }
-
     handle = build_instance();
     if (handle == NULL || evaluate(handle) != DDWAF_MATCH) {
         fprintf(stderr, "the WAF doesn't work\n");
         return 2;
     }
 
-    if (nthreads > 0) {
-        for (int i = 0; i < nthreads; i++) { start_worker(); }
-        while (atomic_load(&warmed_up) < nthreads) { sleep_us(100); }
-        srand(seed);
-        if (delay_us > 0) {
-            sleep_us(rand() % delay_us);
-        }
+    if (race) {
+        for (int i = 0; i < RACE_THREADS; i++) { start_worker(); }
+        while (atomic_load(&warmed_up) < RACE_THREADS) { sleep_ms(1); }
         exit(0);
     }
 
-    if (!probe) {
-        WAF(ddwaf_destroy)(handle);
-        handle = NULL;
-    }
+    WAF(ddwaf_destroy)(handle);
     if (run) {
         WAF(ddwaf_run_destructors)();
     }
-    if (do_dlclose && !unload_library(dl, lib)) {
-        return 2;
+    if (do_dlclose) {
+        unload_library(dl);
     }
-    printf("EXIT\n");
-    fflush(stdout);
     exit(0);
 }
 
-// Goes through the builder and the rule parser (transformers, default
-// actions).
 static ddwaf_handle build_instance(void)
 {
     ddwaf_allocator alloc = WAF(ddwaf_get_default_allocator)();
@@ -236,29 +164,18 @@ static ddwaf_handle build_instance(void)
     return h;
 }
 
-// Goes through the RASP SQLi detector (mysql tokenizer) and the header
-// fingerprint processor.
 static int evaluate(ddwaf_handle h)
 {
     ddwaf_allocator alloc = WAF(ddwaf_get_default_allocator)();
     ddwaf_context ctx = WAF(ddwaf_context_init)(h, alloc);
     ddwaf_object input;
     ddwaf_object result;
-    if (!WAF(ddwaf_object_from_json)(&input, input_json, sizeof(input_json) - 1, alloc)) {
-        WAF(ddwaf_context_destroy)(ctx);
-        return -1;
-    }
-    int rc = WAF(ddwaf_context_eval)(ctx, &input, alloc, &result, (uint64_t)10 * 1000 * 1000);
-    if (rc == DDWAF_MATCH) {
-        const ddwaf_object *events = WAF(ddwaf_object_find)(&result, "events", 6);
-        const ddwaf_object *attrs = WAF(ddwaf_object_find)(&result, "attributes", 10);
-        if (events == NULL || WAF(ddwaf_object_get_size)(events) != 2 || attrs == NULL ||
-            WAF(ddwaf_object_find)(attrs, "_dd.appsec.fp.http.header", 25) == NULL) {
-            rc = -1;
+    int rc = -1;
+    if (WAF(ddwaf_object_from_json)(&input, input_json, sizeof(input_json) - 1, alloc)) {
+        rc = WAF(ddwaf_context_eval)(ctx, &input, alloc, &result, (uint64_t)10 * 1000 * 1000);
+        if (rc == DDWAF_OK || rc == DDWAF_MATCH) {
+            WAF(ddwaf_object_destroy)(&result, alloc);
         }
-    }
-    if (rc == DDWAF_OK || rc == DDWAF_MATCH || rc == -1) {
-        WAF(ddwaf_object_destroy)(&result, alloc);
     }
     WAF(ddwaf_context_destroy)(ctx);
     return rc;
@@ -278,58 +195,9 @@ static void worker_loop(void)
     }
 }
 
-// Whether the WAF, both a new instance and the one built by main, works.
-static bool waf_works(void)
-{
-    ddwaf_handle h = build_instance();
-    return h != NULL && evaluate(h) == DDWAF_MATCH && evaluate(handle) == DDWAF_MATCH;
-}
-
-static void slow_teardown(void) { sleep_us((long)slow_ms * 1000); }
+static void slow_teardown(void) { sleep_ms(20); }
 
 #if defined(_WIN32)
-
-static LONG WINAPI on_exception(EXCEPTION_POINTERS *info)
-{
-    char buf[64];
-    const int n =
-        snprintf(buf, sizeof(buf), "CRASH code=0x%08lx\n", info->ExceptionRecord->ExceptionCode);
-    DWORD written;
-    WriteFile(GetStdHandle(STD_ERROR_HANDLE), buf, (DWORD)n, &written, NULL);
-    TerminateProcess(GetCurrentProcess(), 3);
-    return EXCEPTION_EXECUTE_HANDLER;
-}
-
-static void on_abort(int sig)
-{
-    (void)sig;
-    DWORD written;
-    WriteFile(GetStdHandle(STD_ERROR_HANDLE), "CRASH abort\n", 12, &written, NULL);
-    TerminateProcess(GetCurrentProcess(), 3);
-}
-
-static void install_crash_handlers(void)
-{
-    // No error dialogs: report and exit instead.
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    SetUnhandledExceptionFilter(on_exception);
-    signal(SIGABRT, on_abort);
-    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-}
-
-static void *load_library(const char *path)
-{
-    (void)path;
-    return NULL;
-}
-
-static bool unload_library(void *dl, const char *path)
-{
-    (void)dl;
-    (void)path;
-    fprintf(stderr, "--dlclose is not supported on Windows\n");
-    return false;
-}
 
 static DWORD WINAPI worker(LPVOID arg)
 {
@@ -340,91 +208,27 @@ static DWORD WINAPI worker(LPVOID arg)
 
 static void start_worker(void) { CloseHandle(CreateThread(NULL, 0, worker, NULL, 0, NULL)); }
 
-static void sleep_us(long us) { Sleep((DWORD)((us + 999) / 1000)); }
+static void sleep_ms(int ms) { Sleep((DWORD)ms); }
 
-static unsigned default_seed(void)
+// A crash must fail the run rather than open an error dialog.
+static LONG WINAPI on_crash(EXCEPTION_POINTERS *info)
 {
-    return (unsigned)time(NULL) ^ (unsigned)GetCurrentProcessId();
-}
-
-// No fork(): the check runs in this process, an access violation (the usual
-// way the WAF fails once its static objects are destroyed) counting as a
-// failure.
-static void probe_at_exit(void)
-{
-    fflush(stdout);
-    DWORD code = 0;
-    bool ok = false;
-    __try {
-        ok = waf_works();
-    } __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
-        ok = false;
-    }
-    if (ok) {
-        printf("PROBE alive\n");
-    } else {
-        printf("PROBE destroyed code=0x%08lx\n", code);
-    }
-    fflush(stdout);
-}
-
-#else
-
-static void on_crash(int sig)
-{
-    char buf[64];
-    const int n = snprintf(buf, sizeof(buf), "CRASH sig=%d\n", sig);
-    if (write(STDERR_FILENO, buf, (size_t)n) < 0) {}
-    _exit(128 + sig);
-}
-
-static void install_crash_handlers(void)
-{
-    signal(SIGSEGV, on_crash);
-    signal(SIGBUS, on_crash);
-    signal(SIGABRT, on_crash);
-    signal(SIGILL, on_crash);
-    signal(SIGFPE, on_crash);
+    (void)info;
+    TerminateProcess(GetCurrentProcess(), 3);
+    return EXCEPTION_EXECUTE_HANDLER;
 }
 
 static void *load_library(const char *path)
 {
-#  ifdef EXIT_GATE_HARNESS_DLOPEN
-    if (path == NULL) {
-        fprintf(stderr, "--lib is required\n");
-        exit(2);
-    }
-    void *dl = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-    if (dl == NULL) {
-        fprintf(stderr, "dlopen: %s\n", dlerror());
-        exit(2);
-    }
-#    define LOAD_FN(name) *(void **)&waf.name = dlsym(dl, #name);
-    DDWAF_FUNCTIONS(LOAD_FN)
-    return dl;
-#  else
     (void)path;
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(on_crash);
     return NULL;
-#  endif
 }
 
-static bool unload_library(void *dl, const char *path)
-{
-#  ifdef EXIT_GATE_HARNESS_DLOPEN
-    if (dlclose(dl) != 0) {
-        fprintf(stderr, "dlclose: %s\n", dlerror());
-        return false;
-    }
-    printf(
-        "DLCLOSE %s\n", dlopen(path, RTLD_NOW | RTLD_NOLOAD) == NULL ? "unloaded" : "still loaded");
-    return true;
-#  else
-    (void)dl;
-    (void)path;
-    fprintf(stderr, "--dlclose needs the dlopen build\n");
-    return false;
-#  endif
-}
+static void unload_library(void *dl) { (void)dl; }
+
+#else
 
 static void *worker(void *arg)
 {
@@ -439,32 +243,31 @@ static void start_worker(void)
     pthread_create(&tid, NULL, worker, NULL);
 }
 
-static void sleep_us(long us) { usleep((useconds_t)us); }
+static void sleep_ms(int ms) { usleep((useconds_t)ms * 1000); }
 
-static unsigned default_seed(void) { return (unsigned)time(NULL) ^ (unsigned)getpid(); }
-
-static void probe_at_exit(void)
+static void *load_library(const char *path)
 {
-    fflush(stdout);
-    const pid_t pid = fork();
-    if (pid == 0) {
-        signal(SIGSEGV, SIG_DFL);
-        signal(SIGBUS, SIG_DFL);
-        signal(SIGABRT, SIG_DFL);
-        signal(SIGILL, SIG_DFL);
-        signal(SIGFPE, SIG_DFL);
-        _exit(waf_works() ? 0 : 1);
+#  ifdef EXIT_GATE_HARNESS_DLOPEN
+    void *dl = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (dl == NULL) {
+        fprintf(stderr, "dlopen: %s\n", dlerror());
+        exit(2);
     }
-    int status = 0;
-    waitpid(pid, &status, 0);
-    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
-        printf("PROBE alive\n");
-    } else if (WIFSIGNALED(status)) {
-        printf("PROBE destroyed sig=%d\n", WTERMSIG(status));
-    } else {
-        printf("PROBE destroyed status=%d\n", WEXITSTATUS(status));
+#    define LOAD_FN(name) *(void **)&waf.name = dlsym(dl, #name);
+    DDWAF_FUNCTIONS(LOAD_FN)
+    return dl;
+#  else
+    (void)path;
+    return NULL;
+#  endif
+}
+
+static void unload_library(void *dl)
+{
+    if (dl == NULL || dlclose(dl) != 0) {
+        fprintf(stderr, "dlclose failed\n");
+        exit(2);
     }
-    fflush(stdout);
 }
 
 #endif

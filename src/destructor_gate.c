@@ -54,8 +54,9 @@ typedef void(__cdecl *destructor_fn)(void);
 
 struct destructor_call {
     destructor_fn fn;
-    // fn's argument (Linux only: atexit handlers take none).
-    void *obj;
+#  if defined(__linux__)
+    void *obj; // atexit handlers (Windows) take no argument
+#  endif
 };
 
 struct gated_destructor {
@@ -63,19 +64,30 @@ struct gated_destructor {
     struct gated_destructor *next;
 };
 
-enum dispatcher_state { UNREGISTERED, REGISTERING, REGISTERED };
+// Whether the runtime dispatcher has been registered with the runtime.
+// REGISTRATION_FAILED is final: later registrations fail without retrying.
+enum dispatcher_state { UNREGISTERED, REGISTERING, REGISTERED, REGISTRATION_FAILED };
+
+// Who runs the destructors: ddwaf_run_destructors, or the runtime (libc on
+// Linux, the CRT on Windows) at exit or unload.
+enum run_mode { EXPLICIT, RUNTIME_INITIATED };
 
 // The list and runtime_finished are protected by registrations_lock.
 static struct gated_destructor *registrations = NULL;
-static atomic_flag registrations_lock = ATOMIC_FLAG_INIT;
-static _Atomic int dispatcher = UNREGISTERED;
+static _Atomic bool registrations_lock = false;
+static _Atomic enum dispatcher_state registration_state = UNREGISTERED;
 static bool runtime_finished = false;
 static _Atomic bool skip = false;
 
-static int record_registration(destructor_fn fn, void *obj, void *dso);
-static int ensure_runtime_dispatcher(void *dso);
-static int register_runtime_dispatcher(void *dso);
-static void run_registered_destructors(bool explicit_run);
+// The functions below that return int return 0 on success, and nonzero (the
+// runtime's own error, or -1) if the destructor won't run.
+//
+// dso_handle is the DSO handle passed to __cxa_atexit, which the Itanium C++
+// ABI types as void *; it is unused (NULL) on Windows.
+static int record_registration(struct destructor_call call, void *dso_handle);
+static int ensure_runtime_dispatcher(void *dso_handle);
+static int register_runtime_dispatcher(void *dso_handle);
+static void run_registered_destructors(enum run_mode mode);
 static void call_destructor(const struct destructor_call *call);
 static void lock_registrations(void);
 static void unlock_registrations(void);
@@ -86,7 +98,7 @@ void ddwaf_run_destructors(void)
 {
     ddwaf_skip_destructors();
 
-    run_registered_destructors(true);
+    run_registered_destructors(EXPLICIT);
 }
 
 #  if defined(__linux__)
@@ -101,22 +113,26 @@ extern char __dso_handle __attribute__((visibility("hidden")));
 static void run_gated_destructors(void *arg);
 
 __attribute__((visibility("hidden"))) int __wrap___cxa_atexit(
-    destructor_fn fn, void *obj, void *dso)
-{ return record_registration(fn, obj, dso); }
+    destructor_fn fn, void *obj, void *dso_handle)
+{
+    return record_registration((struct destructor_call){.fn = fn, .obj = obj}, dso_handle);
+}
 
 int ddwaf_register_ungated_destructor(void (*fn)(void *), void *obj)
-{ return __real___cxa_atexit(fn, obj, &__dso_handle); }
+{
+    return __real___cxa_atexit(fn, obj, &__dso_handle);
+}
 
-static int register_runtime_dispatcher(void *dso)
+static int register_runtime_dispatcher(void *dso_handle)
 {
     // Keep the first registration's DSO handle so dlclose runs the dispatcher.
-    return __real___cxa_atexit(run_gated_destructors, NULL, dso);
+    return __real___cxa_atexit(run_gated_destructors, NULL, dso_handle);
 }
 
 static void run_gated_destructors(void *arg)
 {
     (void)arg;
-    run_registered_destructors(false);
+    run_registered_destructors(RUNTIME_INITIATED);
 }
 
 static void call_destructor(const struct destructor_call *call) { call->fn(call->obj); }
@@ -130,17 +146,20 @@ static int __cdecl run_gated_destructors(void);
 // 7 characters long (8 with the underscore that x86 prepends), so that it fits,
 // like atexit, in the symbol table entry itself: this lets
 // cmake/coff_rename_syms.ps1 rename atexit in place.
-int __cdecl dd_atx(destructor_fn fn) { return record_registration(fn, NULL, NULL); }
-
-static int register_runtime_dispatcher(void *dso)
+int __cdecl dd_atx(destructor_fn fn)
 {
-    (void)dso;
+    return record_registration((struct destructor_call){.fn = fn}, NULL);
+}
+
+static int register_runtime_dispatcher(void *dso_handle)
+{
+    (void)dso_handle;
     return real_atexit(run_gated_destructors);
 }
 
 static int __cdecl run_gated_destructors(void)
 {
-    run_registered_destructors(false);
+    run_registered_destructors(RUNTIME_INITIATED);
     return 0;
 }
 
@@ -152,16 +171,15 @@ static void call_destructor(const struct destructor_call *call) { call->fn(); }
 
 #  endif
 
-static int record_registration(destructor_fn fn, void *obj, void *dso)
+static int record_registration(struct destructor_call call, void *dso_handle)
 {
     struct gated_destructor *rec = malloc(sizeof(*rec));
     if (rec == NULL) {
         return -1;
     }
 
-    rec->call.fn = fn;
-    rec->call.obj = obj;
-    int rc = ensure_runtime_dispatcher(dso);
+    rec->call = call;
+    int rc = ensure_runtime_dispatcher(dso_handle);
     if (rc != 0) {
         free(rec);
         return rc;
@@ -181,32 +199,37 @@ static int record_registration(destructor_fn fn, void *obj, void *dso)
     return 0;
 }
 
-static int ensure_runtime_dispatcher(void *dso)
+static int ensure_runtime_dispatcher(void *dso_handle)
 {
     for (;;) {
-        int state = atomic_load_explicit(&dispatcher, memory_order_acquire);
+        enum dispatcher_state state =
+            atomic_load_explicit(&registration_state, memory_order_acquire);
         if (state == REGISTERED) {
             return 0;
         }
-        if (state == UNREGISTERED && atomic_compare_exchange_weak_explicit(&dispatcher, &state,
-                                         REGISTERING, memory_order_acq_rel, memory_order_acquire)) {
+        if (state == REGISTRATION_FAILED) {
+            return -1;
+        }
+        if (state == UNREGISTERED &&
+            atomic_compare_exchange_weak_explicit(&registration_state, &state, REGISTERING,
+                memory_order_acq_rel, memory_order_acquire)) {
             // Never hold our list lock when entering the CRT: Windows may
             // invoke the dispatcher while holding its termination lock.
-            int rc = register_runtime_dispatcher(dso);
-            atomic_store_explicit(
-                &dispatcher, rc == 0 ? REGISTERED : UNREGISTERED, memory_order_release);
+            int rc = register_runtime_dispatcher(dso_handle);
+            atomic_store_explicit(&registration_state, rc == 0 ? REGISTERED : REGISTRATION_FAILED,
+                memory_order_release);
             return rc;
         }
     }
 }
 
-static void run_registered_destructors(bool explicit_run)
+static void run_registered_destructors(enum run_mode mode)
 {
     for (;;) {
         lock_registrations();
         struct gated_destructor *rec = registrations;
         if (rec == NULL) {
-            if (!explicit_run) {
+            if (mode == RUNTIME_INITIATED) {
                 runtime_finished = true;
             }
             unlock_registrations();
@@ -214,7 +237,7 @@ static void run_registered_destructors(bool explicit_run)
         }
         registrations = rec->next;
         struct destructor_call call = rec->call;
-        bool run = explicit_run || !atomic_load_explicit(&skip, memory_order_acquire);
+        bool run = mode == EXPLICIT || !atomic_load_explicit(&skip, memory_order_acquire);
         unlock_registrations();
         free(rec);
         if (run) {
@@ -225,11 +248,13 @@ static void run_registered_destructors(bool explicit_run)
 
 static void lock_registrations(void)
 {
-    while (atomic_flag_test_and_set_explicit(&registrations_lock, memory_order_acquire)) {}
+    while (atomic_exchange_explicit(&registrations_lock, true, memory_order_acquire)) {}
 }
 
 static void unlock_registrations(void)
-{ atomic_flag_clear_explicit(&registrations_lock, memory_order_release); }
+{
+    atomic_store_explicit(&registrations_lock, false, memory_order_release);
+}
 
 #else
 
