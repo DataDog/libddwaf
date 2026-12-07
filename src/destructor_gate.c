@@ -32,7 +32,9 @@
 // Each destructor is recorded, and the real registration function is handed a
 // thunk instead, so that the runtime still runs the entries in the same order
 // and at the same time as before, and the thunk decides whether the destructor
-// runs.
+// runs. The thunk unlinks and frees its record before invoking the destructor.
+// Explicit destruction keeps the records until those runtime thunks consume
+// them, including when the destructor has already run or is skipped.
 //
 // The gate itself must not have static objects with non-trivial destructors:
 // all of its state is plain C data, accessed with C11 atomics.
@@ -49,23 +51,31 @@ typedef void (*destructor_fn)(void *);
 typedef void(__cdecl *destructor_fn)(void);
 #  endif
 
-struct gated_destructor {
+struct destructor_call {
     destructor_fn fn;
     // fn's argument (Linux only: atexit handlers take none).
     void *obj;
-    // The previous registration, i.e. the next one to run.
-    struct gated_destructor *next;
-    // Set by whoever runs the destructor (or skips it for good).
-    _Atomic bool done;
 };
 
-// Most recent registration first.
-static struct gated_destructor *_Atomic registrations = NULL;
+struct gated_destructor {
+    struct destructor_call call;
+    struct gated_destructor *prev;
+    struct gated_destructor *next;
+    bool done;
+};
+
+// Most recent registration first; all list access is protected by this lock.
+static struct gated_destructor *registrations = NULL;
+static atomic_flag registrations_lock = ATOMIC_FLAG_INIT;
 static _Atomic bool skip = false;
 
-static struct gated_destructor *record_registration(destructor_fn fn, void *obj);
-static struct gated_destructor *claim_newest_pending(void);
-static void call_destructor(const struct gated_destructor *rec);
+static struct gated_destructor *allocate_registration(destructor_fn fn, void *obj);
+static void link_registration(struct gated_destructor *rec);
+static void unlink_registration(struct gated_destructor *rec);
+static bool claim_newest_pending(struct destructor_call *call);
+static void call_destructor(const struct destructor_call *call);
+static void lock_registrations(void);
+static void unlock_registrations(void);
 
 void ddwaf_skip_destructors(void) { atomic_store_explicit(&skip, true, memory_order_release); }
 
@@ -76,8 +86,8 @@ void ddwaf_run_destructors(void)
     // Restart from the newest registration after each destructor: one of them
     // may register new entries, which must run before the older ones, as the
     // runtime would run them.
-    struct gated_destructor *rec;
-    while ((rec = claim_newest_pending()) != NULL) { call_destructor(rec); }
+    struct destructor_call call;
+    while (claim_newest_pending(&call)) { call_destructor(&call); }
 }
 
 #  if defined(__linux__)
@@ -94,17 +104,26 @@ static void run_gated_destructor(void *arg);
 __attribute__((visibility("hidden"))) int __wrap___cxa_atexit(
     destructor_fn fn, void *obj, void *dso)
 {
-    struct gated_destructor *rec = record_registration(fn, obj);
+    struct gated_destructor *rec = allocate_registration(fn, obj);
     if (rec == NULL) {
         return __real___cxa_atexit(fn, obj, dso);
     }
+
+    // Publish before registering: libc may invoke the thunk on another thread
+    // before __real___cxa_atexit returns. On success, only the thunk owns rec.
+    lock_registrations();
+    link_registration(rec);
+    unlock_registrations();
 
     // Registered with the same DSO handle, so that libc still removes the
     // entry (running it) at dlclose().
     const int rc = __real___cxa_atexit(run_gated_destructor, rec, dso);
     if (rc != 0) {
-        // libc won't run it, so ddwaf_run_destructors must not either.
-        atomic_store_explicit(&rec->done, true, memory_order_relaxed);
+        // No thunk will run for a failed registration.
+        lock_registrations();
+        unlink_registration(rec);
+        unlock_registrations();
+        free(rec);
     }
     return rc;
 }
@@ -118,16 +137,18 @@ int ddwaf_register_ungated_destructor(void (*fn)(void *), void *obj)
 static void run_gated_destructor(void *arg)
 {
     struct gated_destructor *rec = arg;
-    if (atomic_load_explicit(&skip, memory_order_acquire)) {
-        return;
+    lock_registrations();
+    struct destructor_call call = rec->call;
+    const bool run = !rec->done && !atomic_load_explicit(&skip, memory_order_acquire);
+    unlink_registration(rec);
+    unlock_registrations();
+    free(rec);
+    if (run) {
+        call_destructor(&call);
     }
-    if (atomic_exchange_explicit(&rec->done, true, memory_order_acq_rel)) {
-        return;
-    }
-    rec->fn(rec->obj);
 }
 
-static void call_destructor(const struct gated_destructor *rec) { rec->fn(rec->obj); }
+static void call_destructor(const struct destructor_call *call) { call->fn(call->obj); }
 
 #  else // _MSC_VER
 
@@ -140,35 +161,51 @@ static int __cdecl run_newest_gated_destructor(void);
 // cmake/coff_rename_syms.ps1 rename atexit in place.
 int __cdecl dd_atx(destructor_fn fn)
 {
-    struct gated_destructor *rec = record_registration(fn, NULL);
+    struct gated_destructor *rec = allocate_registration(fn, NULL);
     if (rec == NULL) {
         return real_atexit((_onexit_t)fn);
     }
 
     const int rc = real_atexit(run_newest_gated_destructor);
-    if (rc != 0) {
-        // The CRT won't call the thunk for it, so ddwaf_run_destructors must
-        // not run it either.
-        atomic_store_explicit(&rec->done, true, memory_order_relaxed);
+    if (rc == 0) {
+        // The thunk has no argument: publish only successful registrations,
+        // so an earlier thunk can't consume a record whose registration fails.
+        lock_registrations();
+        link_registration(rec);
+        unlock_registrations();
+    } else {
+        free(rec);
     }
     return rc;
 }
 
 // The thunk registered with the CRT in place of each destructor. atexit
 // handlers take no argument, so the thunk can't be told which destructor it
-// stands for. But the CRT calls the thunks in the reverse order of their
-// registration, which is the order of the records whose destructors haven't
-// run, so each call runs the newest one. The order is only uncertain between
+// stands for. Each call consumes the newest record, even when its destructor
+// is skipped or has already run explicitly. The order is only uncertain between
 // destructors registered concurrently, by different threads, whose relative
 // order doesn't matter.
 static int __cdecl run_newest_gated_destructor(void)
 {
-    if (atomic_load_explicit(&skip, memory_order_acquire)) {
-        return 0;
+    // A thunk may run before its registering thread has published the record.
+    // Never hold the list lock while calling the CRT: it may hold its own
+    // termination lock while invoking us.
+    struct gated_destructor *rec;
+    for (;;) {
+        lock_registrations();
+        rec = registrations;
+        if (rec != NULL) {
+            break;
+        }
+        unlock_registrations();
     }
-    struct gated_destructor *rec = claim_newest_pending();
-    if (rec != NULL) {
-        rec->fn();
+    struct destructor_call call = rec->call;
+    const bool run = !rec->done && !atomic_load_explicit(&skip, memory_order_acquire);
+    unlink_registration(rec);
+    unlock_registrations();
+    free(rec);
+    if (run) {
+        call_destructor(&call);
     }
     return 0;
 }
@@ -177,38 +214,75 @@ static int __cdecl run_newest_gated_destructor(void)
 // same way); the call can't be to atexit, which is renamed to dd_atx.
 static int real_atexit(_onexit_t fn) { return _onexit(fn) == NULL ? -1 : 0; }
 
-static void call_destructor(const struct gated_destructor *rec) { rec->fn(); }
+static void call_destructor(const struct destructor_call *call) { call->fn(); }
 
 #  endif
 
-// Records a registration as the newest one; NULL if out of memory.
-static struct gated_destructor *record_registration(destructor_fn fn, void *obj)
+static struct gated_destructor *allocate_registration(destructor_fn fn, void *obj)
 {
-    // Never freed: the runtime may call its thunk until exit or unload, and
-    // ddwaf_run_destructors may need it at any time before that.
     struct gated_destructor *rec = malloc(sizeof(*rec));
     if (rec == NULL) {
         return NULL;
     }
 
-    rec->fn = fn;
-    rec->obj = obj;
-    atomic_init(&rec->done, false);
-    rec->next = atomic_load_explicit(&registrations, memory_order_relaxed);
-    while (!atomic_compare_exchange_weak_explicit(
-        &registrations, &rec->next, rec, memory_order_release, memory_order_relaxed)) {}
+    rec->call.fn = fn;
+    rec->call.obj = obj;
+    rec->done = false;
     return rec;
 }
 
-// Returns the newest registration whose destructor hasn't run, after marking
-// it as done, or NULL if there is none.
-static struct gated_destructor *claim_newest_pending(void)
+// Called with the list lock held.
+static void link_registration(struct gated_destructor *rec)
 {
-    struct gated_destructor *rec = atomic_load_explicit(&registrations, memory_order_acquire);
-    while (rec != NULL && atomic_exchange_explicit(&rec->done, true, memory_order_acq_rel)) {
+    rec->prev = NULL;
+    rec->next = registrations;
+    if (registrations != NULL) {
+        registrations->prev = rec;
+    }
+    registrations = rec;
+}
+
+// Linux callbacks carry their record, which needn't be the head when
+// registrations on different threads reach libc in a different order.
+// Called with the list lock held.
+static void unlink_registration(struct gated_destructor *rec)
+{
+    if (rec->prev != NULL) {
+        rec->prev->next = rec->next;
+    } else {
+        registrations = rec->next;
+    }
+    if (rec->next != NULL) {
+        rec->next->prev = rec->prev;
+    }
+}
+
+// Claim a pending destructor, retaining its record for the runtime's thunk.
+// Copy under the lock so no caller retains a record that a thunk could free.
+static bool claim_newest_pending(struct destructor_call *call)
+{
+    lock_registrations();
+    struct gated_destructor *rec = registrations;
+    while (rec != NULL && rec->done) {
         rec = rec->next;
     }
-    return rec;
+    const bool found = rec != NULL;
+    if (found) {
+        rec->done = true;
+        *call = rec->call;
+    }
+    unlock_registrations();
+    return found;
+}
+
+static void lock_registrations(void)
+{
+    while (atomic_flag_test_and_set_explicit(&registrations_lock, memory_order_acquire)) {}
+}
+
+static void unlock_registrations(void)
+{
+    atomic_flag_clear_explicit(&registrations_lock, memory_order_release);
 }
 
 #else
