@@ -4,7 +4,7 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2026 Datadog, Inc.
 
-# Renames external symbols in the COFF objects of a static library, in place:
+# Renames external references in the COFF objects of a static library, in place:
 # the Windows counterpart of objcopy --redefine-sym, which MSVC lacks (used for
 # src/destructor_gate.c, see there).
 #
@@ -14,11 +14,13 @@
 # apply by original name, so they don't chain. Only names stored in the symbol
 # table entry itself (at most 8 characters, decoration included) are supported:
 # they are rewritten without moving anything in the archive.
+# Definitions cannot be renamed without updating the archive's linker index,
+# so matching definitions are rejected.
 #
 # Running it again on its output does nothing: build systems may rerun a
 # post-build step without rebuilding the library. It fails if neither OLD nor
 # NEW is found, so that a toolchain change can't silently disable the renaming.
-# Renames must therefore not swap names, or a second run would undo them.
+# No destination may also be a source, or a second run could rename it again.
 
 param(
     [Parameter(Mandatory = $true)][string]$Library,
@@ -136,13 +138,18 @@ public static class CoffRenameSyms
                 if (name.StartsWith(prefix)) {
                     string bare = name.Substring(prefix.Length);
                     string target;
-                    // References only (section 0): the definition of a new
-                    // name doesn't mean that references were renamed.
-                    bool undefined = entry == 18 ? U16(d, e + 12) == 0 : I32(d, e + 12) == 0;
+                    // References only (section 0, value 0): common symbols
+                    // have section 0 but a nonzero value (their size).
+                    bool undefined = (entry == 18 ? U16(d, e + 12) == 0 : I32(d, e + 12) == 0)
+                        && I32(d, e + 8) == 0;
                     if (undefined && existing.ContainsKey(bare)) {
                         existing[bare]++;
                     }
                     if (renames.TryGetValue(bare, out target)) {
+                        if (!undefined) {
+                            throw new Exception("member " + member + ": " + name +
+                                " is a definition, which cannot be renamed without updating the archive index");
+                        }
                         if (!inline_) {
                             throw new Exception("member " + member + ": " + name +
                                 " is in the string table, which isn't supported");
@@ -190,6 +197,11 @@ foreach ($pair in ($Rename -split ',')) {
         throw "bad rename: $pair"
     }
     $renames[$parts[0]] = $parts[1]
+}
+foreach ($new in $renames.Values) {
+    if ($renames.ContainsKey($new)) {
+        throw "rename target is also a source: $new"
+    }
 }
 
 $existing = $null
