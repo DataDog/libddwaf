@@ -67,6 +67,8 @@ enum dispatcher_state { UNREGISTERED, REGISTERING, REGISTERED };
 
 // The list and runtime_finished are protected by registrations_lock.
 static struct gated_destructor *registrations = NULL;
+// clang-tidy 17 misses that <stdatomic.h> above provides ATOMIC_FLAG_INIT.
+// NOLINTNEXTLINE(misc-include-cleaner)
 static atomic_flag registrations_lock = ATOMIC_FLAG_INIT;
 static _Atomic int dispatcher = UNREGISTERED;
 static bool runtime_finished = false;
@@ -102,10 +104,14 @@ static void run_gated_destructors(void *arg);
 
 __attribute__((visibility("hidden"))) int __wrap___cxa_atexit(
     destructor_fn fn, void *obj, void *dso)
-{ return record_registration(fn, obj, dso); }
+{
+    return record_registration(fn, obj, dso);
+}
 
 int ddwaf_register_ungated_destructor(void (*fn)(void *), void *obj)
-{ return __real___cxa_atexit(fn, obj, &__dso_handle); }
+{
+    return __real___cxa_atexit(fn, obj, &__dso_handle);
+}
 
 static int register_runtime_dispatcher(void *dso)
 {
@@ -152,6 +158,8 @@ static void call_destructor(const struct destructor_call *call) { call->fn(); }
 
 #  endif
 
+// Keep the intercepted __cxa_atexit function's parameter order.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 static int record_registration(destructor_fn fn, void *obj, void *dso)
 {
     struct gated_destructor *rec = malloc(sizeof(*rec));
@@ -229,7 +237,9 @@ static void lock_registrations(void)
 }
 
 static void unlock_registrations(void)
-{ atomic_flag_clear_explicit(&registrations_lock, memory_order_release); }
+{
+    atomic_flag_clear_explicit(&registrations_lock, memory_order_release);
+}
 
 #else
 

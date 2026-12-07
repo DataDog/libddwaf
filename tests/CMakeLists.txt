@@ -1,6 +1,8 @@
 include(GoogleTest)
 
 file(GLOB_RECURSE LIBDDWAF_TEST_SOURCE *.cpp)
+# Standalone exit-gate fixtures have their own targets and linker options.
+list(FILTER LIBDDWAF_TEST_SOURCE EXCLUDE REGEX "/exit_gate/")
 add_executable(waf_test ${LIBDDWAF_TEST_SOURCE})
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/common/base_path.hpp.in ${CMAKE_CURRENT_SOURCE_DIR}/common/base_path.hpp)
