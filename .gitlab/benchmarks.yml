@@ -3,7 +3,7 @@ include:
     file: "images/templates/gitlab/build-ci-images.template.yml"
 
 variables:
-  MICROBENCHMARKS_CI_IMAGE: 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/benchmarking-platform:libddwaf
+  MICROBENCHMARKS_CI_IMAGE: registry.ddbuild.io/ci/benchmarking-platform:libddwaf-157978411
 
 # Builds the benchmarks image from .gitlab/benchmarks/container. Manual: run it on your branch,
 # then pin the printed tag as MICROBENCHMARKS_CI_IMAGE.
