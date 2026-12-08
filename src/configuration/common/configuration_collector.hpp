@@ -54,6 +54,8 @@ public:
 
     [[nodiscard]] bool contains_obfuscator() const { return config_.obfuscator != nullptr; }
 
+    [[nodiscard]] bool contains_context() const { return config_.context != nullptr; }
+
     void emplace_rule(std::string id, rule_spec spec)
     {
         if (spec.source == core_rule::source_type::base) {
@@ -170,6 +172,12 @@ public:
     {
         change_.content |= change_set::obfuscator;
         config_.obfuscator = std::move(obfuscator);
+    }
+
+    void set_context(context_spec spec)
+    {
+        change_.content |= change_set::context;
+        config_.context = std::make_shared<const context_spec>(std::move(spec));
     }
 
 protected:

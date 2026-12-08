@@ -151,6 +151,8 @@ const char *const * ddwaf_known_addresses(const ddwaf_handle handle, uint32_t * 
 
 Get an array of known (root) addresses used by rules, exclusion filters and processors. This array contains both required and optional addresses. A more accurate distinction between required and optional addresses is provided within the diagnostics.
 
+Static context addresses (`context.*`, see [Static context](#static-context)) are never included, since they are provided at build time rather than at request time. Addresses only used by rules discarded because of the static context are not included either.
+
 **Parameters:**
 
 - `handle`: Handle to the WAF instance.
@@ -208,10 +210,12 @@ Adds or updates a configuration based on the given path, which must be a unique 
 - `builder`: Builder to perform the operation on. (nonnull)
 - `path`: A string containing the path of the configuration, this must uniquely identify the configuration. (nonnull)
 - `path_len`: The length of the string contained within path.
-- `config`: ddwaf::object map containing rules, exclusions, rules_override and rules_data. (nonnull)
+- `config`: ddwaf::object map containing rules, exclusions, rules_override, rules_data and / or the static context. (nonnull)
 - `diagnostics`: Optional ruleset parsing diagnostics. (nullable)
 
 **Returns:** Whether the operation succeeded (true) or failed (false).
+
+> **Note:** At most one configuration may provide the static `context` section, see [Static context](#static-context).
 
 > **Note:** if any of the arguments are NULL, the diagnostics object will not be initialised.
 
@@ -220,6 +224,46 @@ Adds or updates a configuration based on the given path, which must be a unique 
 > **Note:** The deallocation of the diagnostics must be made with default allocator.
 
 > **Note:** This function is not thread-safe.
+
+#### Static context
+
+A configuration may contain a top-level `context` key, next to `rules`, `exclusions`, `processors`, etc., describing the static, process-level context of the application, as known by the tracer when the instance is built:
+
+```yaml
+context:
+  language: java
+  language_version: 17.0.9
+  dependencies:
+    org.apache.logging.log4j:log4j-core: 2.14.1
+    org.springframework:spring-beans: 5.3.17
+```
+
+Supported keys, all optional:
+
+| Key | Type | Address |
+| --- | --- | --- |
+| `language` | string | `context.language` |
+| `language_version` | string | `context.language_version` |
+| `dependencies` | map of string to string (package name to version) | `context.dependencies` |
+
+An empty `context: {}` is a provided context without any key. Unknown keys and values of the wrong type are reported as failed in the `context` section of the diagnostics and ignored, the remaining keys are still used. Only one configuration path may contain a `context`: a second one is rejected with the `duplicate context configuration` error (as with the `obfuscator`). The context can be updated through `ddwaf_builder_add_or_update_config` on the same path, or removed with `ddwaf_builder_remove_config`; changes apply to instances built afterwards, existing instances are unaffected.
+
+Rule (`rules` and `custom_rules`) conditions whose inputs are **all** `context.*` addresses are evaluated once, when the instance is built, using the regular operators, transformers and `key_path` (e.g. `key_path: ['org.apache.logging.log4j:log4j-core']` on `context.dependencies`):
+
+- if every such condition matches, the rule is built without them, so it only contains conditions on request-time addresses;
+- if any of them doesn't match, or if no context was provided, the rule is discarded, and the addresses only it needed are no longer reported by `ddwaf_known_addresses`.
+
+Discarded rules are still reported as `loaded` in the diagnostics, since the context is only applied at build time. A missing key (e.g. an absent dependency) behaves as a missing address: positive and negated scalar operators (`equals`, `match_regex`, `!match_regex`, ...) don't match, while `!exists` does.
+
+The following rules are rejected at parse time:
+
+- a rule with a single condition whose `inputs` mix `context.*` and other addresses, since inputs are alternatives and can't be partially evaluated at build time;
+- a rule where all conditions target `context.*` addresses, as nothing would remain to evaluate per request;
+- a rule with an output attribute targeting a `context.*` address.
+
+The static context only applies to rules: exclusion filters, processors and overrides referencing `context.*` addresses are not evaluated at build time (and these addresses are never reported by `ddwaf_known_addresses`). Dynamic data (`rules_data`) isn't available when evaluating context conditions. Providing `context.*` addresses at request time has no effect on rules.
+
+> **Note:** Versions of libddwaf without static context support ignore the `context` section and would keep such rules, reporting the `context.*` addresses as needed: rules relying on the static context should set a `min_version` matching the first release supporting it.
 
 #### ddwaf_builder_remove_config
 

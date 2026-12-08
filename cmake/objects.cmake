@@ -45,6 +45,7 @@ set(LIBDDWAF_SOURCE
     ${libddwaf_SOURCE_DIR}/src/configuration/common/raw_configuration.cpp
     ${libddwaf_SOURCE_DIR}/src/configuration/common/reference_parser.cpp
     ${libddwaf_SOURCE_DIR}/src/configuration/actions_parser.cpp
+    ${libddwaf_SOURCE_DIR}/src/configuration/context_parser.cpp
     ${libddwaf_SOURCE_DIR}/src/configuration/data_parser.cpp
     ${libddwaf_SOURCE_DIR}/src/configuration/exclusion_parser.cpp
     ${libddwaf_SOURCE_DIR}/src/configuration/processor_parser.cpp
