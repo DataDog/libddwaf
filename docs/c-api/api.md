@@ -1157,3 +1157,33 @@ Sets the callback to relay logging messages to the binding
 **Returns:** whether the operation succeeded or not
 
 > **Note:** This function is not thread-safe
+
+#### ddwaf_skip_destructors
+
+```c
+void ddwaf_skip_destructors(void)
+```
+
+Prevents the destructors of the library's static objects from running at process exit or when the library is unloaded.
+
+By default, exit() destroys the library's static objects (regular expressions, lookup tables, ...), even if other threads are still running the WAF, which then use destroyed objects and crash. After this call, they are left intact (and leaked), so exit() is safe while other threads are still inside the library.
+
+The objects are still leaked if the library is later unloaded (dlclose); call ddwaf_run_destructors before unloading it to reclaim them.
+
+> **Note:** This function is thread-safe and can be called at any time, e.g. right after loading the library.
+
+> **Note:** Only effective on Linux, and on Windows with the static library (`ddwaf_static.lib`). Elsewhere, this function does nothing; `ddwaf.dll` doesn't need it, as Windows terminates the other threads before destroying a DLL's static objects at exit.
+
+#### ddwaf_run_destructors
+
+```c
+void ddwaf_run_destructors(void)
+```
+
+Runs, once, the destructors of the library's static objects that haven't run yet, most recently registered first; after this call, they no longer run at process exit or when the library is unloaded.
+
+Use it, after ddwaf_skip_destructors, to reclaim the static objects before unloading the library (dlclose) or before a controlled exit.
+
+> **Note:** Call it only when no thread is using the library, and never use the library afterwards: its static objects are destroyed.
+
+> **Note:** Only effective on Linux, and on Windows with the static library (`ddwaf_static.lib`). Elsewhere, this function does nothing; `ddwaf.dll` doesn't need it, as Windows terminates the other threads before destroying a DLL's static objects at exit.

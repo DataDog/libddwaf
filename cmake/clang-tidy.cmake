@@ -4,7 +4,7 @@ if(CLANG_TIDY STREQUAL CLANG_TIDY-NOTFOUND)
     return()
 endif()
 
-file(GLOB_RECURSE FILE_LIST src/*.hpp src/*.cpp)
+file(GLOB_RECURSE FILE_LIST src/*.hpp src/*.cpp src/*.h src/*.c)
 list(FILTER FILE_LIST EXCLUDE REGEX ".*/src/vendor/.*")
 
 execute_process (
