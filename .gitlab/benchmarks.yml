@@ -1,23 +1,39 @@
+include:
+  - project: "DataDog/benchmarking-platform-tools"
+    file: "images/templates/gitlab/build-ci-images.template.yml"
+
 variables:
-  BASE_CI_IMAGE: 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/benchmarking-platform:libddwaf
+  MICROBENCHMARKS_CI_IMAGE: registry.ddbuild.io/ci/benchmarking-platform:libddwaf-157978411
+
+# Builds the benchmarks image from .gitlab/benchmarks/container. Manual: run it on your branch,
+# then pin the printed tag as MICROBENCHMARKS_CI_IMAGE.
+# The job-level BASE_CI_IMAGE override is required: .gitlab/fuzzing.yml pins BASE_CI_IMAGE for
+# the jobs that consume the image, and as the last include its global shadows the template's, so
+# without this the build would push to the pinned consumer registry.
+build-benchmark-ci-images:
+  stage: benchmarks
+  variables:
+    BASE_CI_IMAGE_SUFFIX: "libddwaf-${CI_PIPELINE_ID}"
+    BASE_CI_IMAGE_CONTAINER_DIR: ".gitlab/benchmarks/container"
+    BASE_CI_IMAGE: "registry.ddbuild.io/ci/benchmarking-platform:${BASE_CI_IMAGE_SUFFIX}"
 
 benchmark-gcc:
   stage: benchmarks
   rules: [when: never]
   tags: ["runner:apm-k8s-tweaked-metal"]
-  image: $BASE_CI_IMAGE
+  image: $MICROBENCHMARKS_CI_IMAGE
   interruptible: true
   timeout: 1h
   script:
     - export ARTIFACTS_DIR="$(pwd)/reports" && (mkdir "${ARTIFACTS_DIR}" || :)
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
-    - git clone --branch libddwaf https://github.com/DataDog/benchmarking-platform /platform && cd /platform
-    - ./steps/capture-hardware-software-info.sh
-    - ./steps/run-benchmarks.sh
-    - ./steps/analyze-results.sh
-    - "./steps/upload-results-to-s3.sh || :"
-    - "./steps/post-pr-comment.sh || :"
-    - "./steps/upload-results-to-benchmarking-api.sh || :"
+    - export PATH="$PATH:${CI_PROJECT_DIR}/.gitlab/benchmarks/steps"
+    - capture-hardware-software-info.sh
+    - run-benchmarks.sh
+    - analyze-results.sh
+    - "upload-results-to-s3.sh || :"
+    - "post-pr-comment.sh || :"
+    - "upload-results-to-benchmarking-api.sh || :"
   artifacts:
     name: "reports"
     paths:
@@ -37,19 +53,19 @@ benchmark-clang:
   stage: benchmarks
   rules: [when: never]
   tags: ["runner:apm-k8s-tweaked-metal"]
-  image: $BASE_CI_IMAGE
+  image: $MICROBENCHMARKS_CI_IMAGE
   interruptible: true
   timeout: 1h
   script:
     - export ARTIFACTS_DIR="$(pwd)/reports" && (mkdir "${ARTIFACTS_DIR}" || :)
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
-    - git clone --branch libddwaf https://github.com/DataDog/benchmarking-platform /platform && cd /platform
-    - ./steps/capture-hardware-software-info.sh
-    - ./steps/run-benchmarks.sh
-    - ./steps/analyze-results.sh
-    - "./steps/upload-results-to-s3.sh || :"
-    - "./steps/post-pr-comment.sh || :"
-    - "./steps/upload-results-to-benchmarking-api.sh || :"
+    - export PATH="$PATH:${CI_PROJECT_DIR}/.gitlab/benchmarks/steps"
+    - capture-hardware-software-info.sh
+    - run-benchmarks.sh
+    - analyze-results.sh
+    - "upload-results-to-s3.sh || :"
+    - "post-pr-comment.sh || :"
+    - "upload-results-to-benchmarking-api.sh || :"
   artifacts:
     name: "reports"
     paths:
@@ -69,19 +85,19 @@ benchmark-clang-pgo:
   stage: benchmarks
   when: on_success
   tags: ["runner:apm-k8s-tweaked-metal"]
-  image: $BASE_CI_IMAGE
+  image: $MICROBENCHMARKS_CI_IMAGE
   interruptible: true
   timeout: 1h
   script:
     - export ARTIFACTS_DIR="$(pwd)/reports" && (mkdir "${ARTIFACTS_DIR}" || :)
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
-    - git clone --branch libddwaf https://github.com/DataDog/benchmarking-platform /platform && cd /platform
-    - ./steps/capture-hardware-software-info.sh
-    - ./steps/run-benchmarks-pgo.sh
-    - ./steps/analyze-results.sh
-    - "./steps/upload-results-to-s3.sh || :"
-    - "./steps/post-pr-comment.sh clang-pgo || :"
-    - "./steps/upload-results-to-benchmarking-api.sh || :"
+    - export PATH="$PATH:${CI_PROJECT_DIR}/.gitlab/benchmarks/steps"
+    - capture-hardware-software-info.sh
+    - run-benchmarks-pgo.sh
+    - analyze-results.sh
+    - "upload-results-to-s3.sh || :"
+    - "post-pr-comment.sh clang-pgo || :"
+    - "upload-results-to-benchmarking-api.sh || :"
   artifacts:
     name: "reports"
     paths:
