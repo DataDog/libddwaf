@@ -418,13 +418,54 @@ jobs:
             ./artifacts/**/*.json
 
   upload-elf-debug-symbols:
+    name: Upload ELF debug symbols (${{ matrix.name }})
     needs: [release]
     runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: read
       id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: preprod
+            site: datad0g.com
+            org_uuid_var: DD_ORG_UUID_PREPROD
+          - name: us1
+            site: datadoghq.com
+            org_uuid_var: DD_ORG_UUID_US1
+          - name: us3
+            site: us3.datadoghq.com
+            org_uuid_var: DD_ORG_UUID_US3
+          - name: us5
+            site: us5.datadoghq.com
+            org_uuid_var: DD_ORG_UUID_US5
+          - name: eu1
+            site: datadoghq.eu
+            org_uuid_var: DD_ORG_UUID_EU1
+          - name: ap1
+            site: ap1.datadoghq.com
+            org_uuid_var: DD_ORG_UUID_AP1
+          - name: ap2
+            site: ap2.datadoghq.com
+            org_uuid_var: DD_ORG_UUID_AP2
+          - name: uk1
+            site: uk1.datadoghq.com
+            org_uuid_var: DD_ORG_UUID_UK1
     steps:
+      - name: Check Datadog org UUID variable
+        shell: bash
+        env:
+          ORG_UUID: ${{ vars[matrix.org_uuid_var] }}
+          ORG_UUID_VAR: ${{ matrix.org_uuid_var }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ORG_UUID}" ]; then
+            echo "::error::Repository variable ${ORG_UUID_VAR} is not set"
+            exit 1
+          fi
+
       - name: Download Linux packages
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -456,15 +497,17 @@ jobs:
       - name: Install datadog-ci
         run: npm install --global @datadog/datadog-ci@5.21.2
 
-      - name: Obtain Datadog Org 2 credentials
-        id: dd-sts
-        uses: DataDog/dd-sts-action@639d841c72f15e4e77747bd726ef8105ce971da2 # v1.0.5
+      - name: Obtain Datadog credentials
+        id: wif
+        uses: DataDog/datadog-workload-identity-federation-github-action/intake@c99aa70b13689969f606ae732c7f9eaaeb44cd70 # v1.1.0
         with:
-          policy: libddwaf-release
+          org_uuid: ${{ vars[matrix.org_uuid_var] }}
+          site: ${{ matrix.site }}
+          exchange_retries: "3"
 
       - name: Upload ELF debug symbols
         env:
-          DATADOG_API_KEY: ${{ steps.dd-sts.outputs.api_key }}
-          DATADOG_SITE: datadoghq.com
+          DATADOG_API_KEY: ${{ steps.wif.outputs.api_key }}
+          DATADOG_SITE: ${{ matrix.site }}
           DD_BETA_COMMANDS_ENABLED: 1
         run: datadog-ci elf-symbols upload --disable-git debug-symbols
