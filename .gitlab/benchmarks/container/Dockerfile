@@ -1,4 +1,4 @@
-FROM registry.ddbuild.io/images/benchmarking-platform-tools-ubuntu:latest
+FROM registry.ddbuild.io/images/benchmarking-platform-tools-ubuntu:96b25bf7
 
 
 ENV VAULT_VERSION=1.20.2
