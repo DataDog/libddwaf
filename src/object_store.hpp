@@ -91,6 +91,10 @@ public:
         return latest_batch_.contains(target);
     }
     [[nodiscard]] bool has_new_targets() const { return !latest_batch_.empty(); }
+    [[nodiscard]] const memory::unordered_set<target_index> &new_targets() const
+    {
+        return latest_batch_;
+    }
     [[nodiscard]] bool empty() const { return targets_.empty(); }
 
     // An object store created from an upstream store assumes that the original

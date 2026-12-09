@@ -28,6 +28,7 @@
 #include "pointer.hpp"
 #include "processor/base.hpp"
 #include "rule.hpp"
+#include "rule_selection.hpp"
 #include "ruleset.hpp"
 
 namespace ddwaf {
@@ -113,6 +114,7 @@ public:
     // This function below returns a reference to an internal object,
     // however using them this way helps with testing
     exclusion_policy &eval_filters(timer &deadline);
+    // Evaluates the rules referencing the targets registered in the current batch
     rule_verdict eval_rules(
         const exclusion_policy &policy, std::vector<rule_result> &results, timer &deadline);
 
@@ -133,16 +135,8 @@ protected:
         }
     }
 
-    bool check_new_rule_targets() const
-    {
-        // NOLINTNEXTLINE(readability-use-anyofallof)
-        for (const auto &[target, str] : ruleset_->rule_addresses) {
-            if (store_.is_new_target(target)) {
-                return true;
-            }
-        }
-        return false;
-    }
+    rule_verdict eval_rules(const rule_selection &selection, const exclusion_policy &policy,
+        std::vector<rule_result> &results, timer &deadline);
 
     bool check_new_filter_targets() const
     {

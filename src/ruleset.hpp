@@ -25,6 +25,7 @@
 #include "obfuscator.hpp"
 #include "processor/base.hpp"
 #include "rule.hpp"
+#include "rule_selection.hpp"
 #include "scanner.hpp"
 #include "target_address.hpp"
 
@@ -43,6 +44,7 @@ struct ruleset {
 
         rule_module_set_builder builder;
         rule_modules = builder.build(*base_rules, *user_rules);
+        rule_index = rule_selection::index{rule_modules};
     }
 
     void insert_filters(std::shared_ptr<const std::vector<rule_filter>> filters)
@@ -153,6 +155,8 @@ struct ruleset {
 
     // Rule modules
     std::array<rule_module, rule_module_count> rule_modules;
+    // Rules selected by each of the rule addresses
+    rule_selection::index rule_index;
 
     std::unordered_map<target_index, std::string> rule_addresses;
     std::unordered_map<target_index, std::string> filter_addresses;
