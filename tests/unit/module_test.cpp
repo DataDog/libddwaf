@@ -4,6 +4,9 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2021 Datadog, Inc.
 
+#include <cstdint>
+#include <vector>
+
 #include "clock.hpp"
 #include "common/gtest_utils.hpp"
 #include "condition/scalar_condition.hpp"
@@ -16,6 +19,13 @@ using namespace ddwaf::test;
 using namespace std::literals;
 
 namespace {
+
+// The engine selects the rules a module evaluates, these tests select them all
+std::vector<uint64_t> all_rules(const rule_module &mod)
+{
+    return std::vector<uint64_t>(
+        (mod.size() + selected_rules::word_bits - 1) / selected_rules::word_bits, ~uint64_t{0});
+}
 
 bool contains(auto results, auto id)
 {
@@ -57,7 +67,8 @@ TEST(TestModuleUngrouped, SingleRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 1);
     }
@@ -68,8 +79,9 @@ TEST(TestModuleUngrouped, SingleRuleMatch)
         store.insert_and_apply(root);
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        mod.eval(results, store, cache, {}, {}, deadline);
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::none);
         EXPECT_EQ(results.size(), 0);
     }
@@ -122,7 +134,8 @@ TEST(TestModuleUngrouped, MultipleMonitoringRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 2);
         EXPECT_TRUE(contains(results, "id1"));
@@ -135,8 +148,9 @@ TEST(TestModuleUngrouped, MultipleMonitoringRuleMatch)
         store.insert_and_apply(root);
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        mod.eval(results, store, cache, {}, {}, deadline);
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::none);
         EXPECT_EQ(results.size(), 0);
     }
@@ -190,7 +204,8 @@ TEST(TestModuleUngrouped, BlockingRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id2"));
@@ -247,7 +262,8 @@ TEST(TestModuleUngrouped, MonitoringRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id1"));
@@ -260,7 +276,8 @@ TEST(TestModuleUngrouped, MonitoringRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
     }
@@ -317,7 +334,8 @@ TEST(TestModuleUngrouped, BlockingRuleMatchBasePrecedence)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id2"));
@@ -377,7 +395,8 @@ TEST(TestModuleUngrouped, BlockingRuleMatchUserPrecedence)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id1"));
@@ -416,7 +435,7 @@ TEST(TestModuleUngrouped, NonExpiringModule)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline{0s};
-        mod.eval(results, store, cache, {}, {}, deadline);
+        mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
 
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id"));
@@ -453,7 +472,9 @@ TEST(TestModuleUngrouped, ExpiringModule)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline{0s};
-        EXPECT_THROW(mod.eval(results, store, cache, {}, {}, deadline), ddwaf::timeout_exception);
+        EXPECT_THROW(
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline),
+            ddwaf::timeout_exception);
     }
 }
 
@@ -491,7 +512,8 @@ TEST(TestModuleUngrouped, DisabledRules)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::none);
     }
 }
@@ -543,7 +565,8 @@ TEST(TestModuleGrouped, MultipleGroupsMonitoringRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 2);
         EXPECT_TRUE(contains(results, "id1"));
@@ -599,7 +622,8 @@ TEST(TestModuleGrouped, MultipleGroupsBlockingRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id2"));
@@ -654,7 +678,8 @@ TEST(TestModuleGrouped, SingleGroupBlockingRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id2"));
@@ -708,7 +733,8 @@ TEST(TestModuleGrouped, SingleGroupMonitoringRuleMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id1"));
@@ -763,7 +789,8 @@ TEST(TestModuleGrouped, UserPrecedenceSingleGroupMonitoringUserMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id2"));
@@ -818,7 +845,8 @@ TEST(TestModuleGrouped, BasePrecedenceSingleGroupMonitoringBaseMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id1"));
@@ -874,7 +902,8 @@ TEST(TestModuleGrouped, UserPrecedenceSingleGroupBlockingBaseMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id1"));
@@ -930,7 +959,8 @@ TEST(TestModuleGrouped, UserPrecedenceSingleGroupBlockingUserMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id2"));
@@ -986,7 +1016,8 @@ TEST(TestModuleGrouped, BasePrecedenceSingleGroupBlockingBaseMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id1"));
@@ -1042,7 +1073,8 @@ TEST(TestModuleGrouped, BasePrecedenceSingleGroupBlockingUserMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id2"));
@@ -1097,7 +1129,8 @@ TEST(TestModuleGrouped, UserPrecedenceMultipleGroupsMonitoringMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 2);
         EXPECT_TRUE(contains(results, "id1"));
@@ -1153,7 +1186,8 @@ TEST(TestModuleGrouped, UserPrecedenceMultipleGroupsBlockingMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id2"));
@@ -1208,7 +1242,8 @@ TEST(TestModuleGrouped, BasePrecedenceMultipleGroupsMonitoringMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 2);
         EXPECT_TRUE(contains(results, "id1"));
@@ -1264,7 +1299,8 @@ TEST(TestModuleGrouped, BasePrecedenceMultipleGroupsBlockingMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id1"));
@@ -1408,7 +1444,8 @@ TEST(TestModuleGrouped, MultipleGroupsRulesAndMatches)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 4);
         EXPECT_TRUE(contains(results, "id2"));
@@ -1511,7 +1548,8 @@ TEST(TestModuleGrouped, MultipleGroupsSingleMatchPerGroup)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
         EXPECT_EQ(results.size(), 3);
 
@@ -1614,7 +1652,8 @@ TEST(TestModuleGrouped, MultipleGroupsOnlyBlockingMatch)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::block);
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id3"));
@@ -1655,7 +1694,8 @@ TEST(TestModuleGrouped, DisabledRules)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline = endless_timer();
-        auto verdict = mod.eval(results, store, cache, {}, {}, deadline);
+        auto verdict =
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
         EXPECT_EQ(verdict, rule_module::verdict_type::none);
     }
 }
@@ -1690,7 +1730,7 @@ TEST(TestModuleGrouped, NonExpiringModule)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline{0s};
-        mod.eval(results, store, cache, {}, {}, deadline);
+        mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline);
 
         EXPECT_EQ(results.size(), 1);
         EXPECT_TRUE(contains(results, "id"));
@@ -1727,8 +1767,97 @@ TEST(TestModuleGrouped, ExpiringModule)
 
         std::vector<rule_result> results;
         ddwaf::timer deadline{0s};
-        EXPECT_THROW(mod.eval(results, store, cache, {}, {}, deadline), ddwaf::timeout_exception);
+        EXPECT_THROW(
+            mod.eval(results, store, cache, selected_rules{all_rules(mod)}, {}, {}, deadline),
+            ddwaf::timeout_exception);
     }
+}
+
+std::vector<std::shared_ptr<core_rule>> make_ip_rules(std::size_t count, const std::string &type)
+{
+    std::vector<std::shared_ptr<core_rule>> rules;
+    for (std::size_t i = 0; i < count; ++i) {
+        test::expression_builder builder(1);
+        builder.start_condition();
+        builder.add_argument();
+        builder.add_target("http.client_ip");
+        builder.end_condition<matcher::ip_match>(std::vector<std::string_view>{"192.168.0.1"});
+
+        std::unordered_map<std::string, std::string> tags{{"type", type}, {"category", "category"}};
+        rules.emplace_back(std::make_shared<core_rule>(
+            "id" + std::to_string(i), "name", std::move(tags), builder.build()));
+    }
+    return rules;
+}
+
+TEST(TestModuleUngrouped, OnlySelectedRulesAreEvaluated)
+{
+    auto rules = make_ip_rules(70, "type");
+
+    rule_module_builder mod_builder{base_rule_precedence, null_grouping_key};
+    for (const auto &rule : rules) { mod_builder.insert(rule.get()); }
+    auto mod = mod_builder.build();
+
+    object_store store;
+    store.insert_and_apply(object_builder_da::map({{"http.client_ip", "192.168.0.1"}}));
+
+    // Every rule matches, so the results identify the rules evaluated
+    for (const std::size_t i :
+        {std::size_t{0}, std::size_t{63}, std::size_t{64}, std::size_t{69}}) {
+        rule_module_cache cache;
+        mod.init_cache(cache);
+
+        std::vector<uint64_t> selected(2, 0);
+        selected[i / 64] = uint64_t{1} << (i % 64);
+
+        std::vector<rule_result> results;
+        ddwaf::timer deadline = endless_timer();
+        auto verdict = mod.eval(results, store, cache, selected_rules{selected}, {}, {}, deadline);
+        EXPECT_EQ(verdict, rule_module::verdict_type::monitor);
+        ASSERT_EQ(results.size(), 1);
+        EXPECT_TRUE(contains(results, mod.get_rules()[i]->get_id()));
+    }
+
+    {
+        rule_module_cache cache;
+        mod.init_cache(cache);
+
+        std::vector<rule_result> results;
+        ddwaf::timer deadline = endless_timer();
+        auto verdict = mod.eval(
+            results, store, cache, selected_rules{std::vector<uint64_t>(2, 0)}, {}, {}, deadline);
+        EXPECT_EQ(verdict, rule_module::verdict_type::none);
+        EXPECT_EQ(results.size(), 0);
+    }
+}
+
+TEST(TestModuleGrouped, OnlySelectedRulesAreEvaluated)
+{
+    // One collection per type, the second rule of each type is selected
+    std::vector<std::shared_ptr<core_rule>> rules;
+    for (const auto *type : {"type1", "type2"}) {
+        auto type_rules = make_ip_rules(2, type);
+        rules.insert(rules.end(), type_rules.begin(), type_rules.end());
+    }
+
+    rule_module_builder mod_builder{base_rule_precedence, type_grouping_key};
+    for (const auto &rule : rules) { mod_builder.insert(rule.get()); }
+    auto mod = mod_builder.build();
+    ASSERT_EQ(mod.size(), 4);
+
+    rule_module_cache cache;
+    mod.init_cache(cache);
+
+    object_store store;
+    store.insert_and_apply(object_builder_da::map({{"http.client_ip", "192.168.0.1"}}));
+
+    std::vector<rule_result> results;
+    ddwaf::timer deadline = endless_timer();
+    mod.eval(
+        results, store, cache, selected_rules{std::vector<uint64_t>{0b1010}}, {}, {}, deadline);
+    ASSERT_EQ(results.size(), 2);
+    EXPECT_TRUE(contains(results, mod.get_rules()[1]->get_id()));
+    EXPECT_TRUE(contains(results, mod.get_rules()[3]->get_id()));
 }
 
 } // namespace

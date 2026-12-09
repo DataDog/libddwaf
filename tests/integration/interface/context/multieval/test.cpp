@@ -622,6 +622,167 @@ TEST(TestContextMultievalIntegration, CrossBatchDataCombination)
     ddwaf_destroy(handle);
 }
 
+TEST(TestContextMultievalIntegration, BatchesFlushedAfterBlockAreNotEvaluatedLater)
+{
+    auto *alloc = ddwaf_get_default_allocator();
+    auto rule = read_file<ddwaf_object>("blocking_rules.yaml", base_dir);
+    ASSERT_TRUE(rule.type != DDWAF_OBJ_INVALID);
+
+    ddwaf_handle handle = ddwaf_init(&rule, nullptr);
+    ASSERT_NE(handle, nullptr);
+    ddwaf_object_destroy(&rule, alloc);
+
+    ddwaf_context context = ddwaf_context_init(handle, alloc);
+    ASSERT_NE(context, nullptr);
+
+    auto event_rule_id = [](const ddwaf_object &result) {
+        const auto *events = ddwaf_object_find(&result, STRL("events"));
+        const auto *rule = ddwaf_object_find(ddwaf_object_at_value(events, 0), STRL("rule"));
+        std::size_t length = 0;
+        const auto *id = ddwaf_object_get_string(ddwaf_object_find(rule, STRL("id")), &length);
+        return std::string_view{id, length};
+    };
+
+    {
+        // The first batch blocks, so the second one is added to the context
+        // without being evaluated.
+        ddwaf_object data;
+        ddwaf_object_set_array(&data, 2, alloc);
+
+        ddwaf_object *batch1 = ddwaf_object_insert(&data, alloc);
+        ddwaf_object_set_map(batch1, 1, alloc);
+        ddwaf_object_set_string(
+            ddwaf_object_insert_key(batch1, STRL("value1"), alloc), STRL("block1"), alloc);
+
+        ddwaf_object *batch2 = ddwaf_object_insert(&data, alloc);
+        ddwaf_object_set_map(batch2, 1, alloc);
+        ddwaf_object_set_string(
+            ddwaf_object_insert_key(batch2, STRL("value2"), alloc), STRL("rule2"), alloc);
+
+        ddwaf_object result;
+        ddwaf_object_set_invalid(&result);
+
+        EXPECT_EQ(ddwaf_context_multieval(context, &data, alloc, &result, LONG_TIME), DDWAF_MATCH);
+
+        ASSERT_EQ(ddwaf_object_get_type(&result), DDWAF_OBJ_MAP);
+        EXPECT_EQ(ddwaf_object_get_size(ddwaf_object_find(&result, STRL("events"))), 1);
+        EXPECT_EQ(event_rule_id(result), "block1");
+        EXPECT_EQ(ddwaf_object_get_unsigned(ddwaf_object_find(&result, STRL("evaluated"))), 1);
+
+        ddwaf_object_destroy(&result, alloc);
+    }
+
+    {
+        // The flushed batch isn't evaluated on the next call, which provides
+        // none of the addresses of the rule.
+        ddwaf_object data;
+        ddwaf_object_set_map(&data, 1, alloc);
+        ddwaf_object_set_string(
+            ddwaf_object_insert_key(&data, STRL("value3"), alloc), STRL("no_match"), alloc);
+
+        ddwaf_object result;
+        ddwaf_object_set_invalid(&result);
+
+        EXPECT_EQ(ddwaf_context_eval(context, &data, alloc, &result, LONG_TIME), DDWAF_OK);
+
+        ASSERT_EQ(ddwaf_object_get_type(&result), DDWAF_OBJ_MAP);
+        EXPECT_EQ(ddwaf_object_get_size(ddwaf_object_find(&result, STRL("events"))), 0);
+
+        ddwaf_object_destroy(&result, alloc);
+    }
+
+    ddwaf_context_destroy(context);
+    ddwaf_destroy(handle);
+}
+
+// waf.context.event is registered after the rules of the batch producing the
+// first event have been evaluated. As nothing is carried over to a later call,
+// the rules referencing it are evaluated again within the same batch.
+TEST(TestContextMultievalIntegration, RuleOnContextEventIsEvaluatedInSameEval)
+{
+    auto *alloc = ddwaf_get_default_allocator();
+    auto rule = read_file<ddwaf_object>("context_event_rules.yaml", base_dir);
+    ASSERT_TRUE(rule.type != DDWAF_OBJ_INVALID);
+
+    ddwaf_handle handle = ddwaf_init(&rule, nullptr);
+    ASSERT_NE(handle, nullptr);
+    ddwaf_object_destroy(&rule, alloc);
+
+    auto event_rule_ids = [](const ddwaf_object &result) {
+        std::vector<std::string> ids;
+        const auto *events = ddwaf_object_find(&result, STRL("events"));
+        for (std::size_t i = 0; i < ddwaf_object_get_size(events); ++i) {
+            const auto *rule = ddwaf_object_find(ddwaf_object_at_value(events, i), STRL("rule"));
+            std::size_t length = 0;
+            const auto *id = ddwaf_object_get_string(ddwaf_object_find(rule, STRL("id")), &length);
+            ids.emplace_back(id, length);
+        }
+        std::sort(ids.begin(), ids.end());
+        return ids;
+    };
+
+    auto string_map = [alloc](ddwaf_object *map, std::string_view key, std::string_view value) {
+        ddwaf_object_set_map(map, 1, alloc);
+        ddwaf_object_set_string(ddwaf_object_insert_key(map, key.data(), key.size(), alloc),
+            value.data(), value.size(), alloc);
+    };
+
+    {
+        ddwaf_context context = ddwaf_context_init(handle, alloc);
+        ASSERT_NE(context, nullptr);
+
+        {
+            // rule1 produces the first event, registering waf.context.event,
+            // which on_event then matches in the same call
+            ddwaf_object data;
+            string_map(&data, "value1", "rule1");
+
+            ddwaf_object result;
+            ddwaf_object_set_invalid(&result);
+            EXPECT_EQ(ddwaf_context_eval(context, &data, alloc, &result, LONG_TIME), DDWAF_MATCH);
+            EXPECT_EQ(event_rule_ids(result), (std::vector<std::string>{"on_event", "rule1"}));
+            ddwaf_object_destroy(&result, alloc);
+        }
+
+        {
+            // The next call registers only value3, so on_event isn't evaluated
+            // (it couldn't match again anyway)
+            ddwaf_object data;
+            string_map(&data, "value3", "no_match");
+
+            ddwaf_object result;
+            ddwaf_object_set_invalid(&result);
+            EXPECT_EQ(ddwaf_context_eval(context, &data, alloc, &result, LONG_TIME), DDWAF_OK);
+            EXPECT_EQ(event_rule_ids(result), std::vector<std::string>{});
+            ddwaf_object_destroy(&result, alloc);
+        }
+
+        ddwaf_context_destroy(context);
+    }
+
+    {
+        // With several batches, on_event is evaluated by the batch producing
+        // the first event, not by the next one
+        ddwaf_context context = ddwaf_context_init(handle, alloc);
+        ASSERT_NE(context, nullptr);
+
+        ddwaf_object data;
+        ddwaf_object_set_array(&data, 2, alloc);
+        string_map(ddwaf_object_insert(&data, alloc), "value1", "rule1");
+        string_map(ddwaf_object_insert(&data, alloc), "value3", "no_match");
+
+        ddwaf_object result;
+        ddwaf_object_set_invalid(&result);
+        EXPECT_EQ(ddwaf_context_multieval(context, &data, alloc, &result, LONG_TIME), DDWAF_MATCH);
+        EXPECT_EQ(event_rule_ids(result), (std::vector<std::string>{"on_event", "rule1"}));
+        ddwaf_object_destroy(&result, alloc);
+
+        ddwaf_context_destroy(context);
+    }
+
+    ddwaf_destroy(handle);
+}
+
 //------------------------------------------------------------------------------
 // ddwaf_subcontext_multieval tests
 //------------------------------------------------------------------------------
