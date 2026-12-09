@@ -4,9 +4,11 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2025 Datadog, Inc.
 
+#include <array>
 #include <cstddef>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -26,6 +28,7 @@
 #include "object_store.hpp"
 #include "processor/base.hpp"
 #include "rule.hpp"
+#include "rule_selection.hpp"
 #include "serializer.hpp"
 #include "target_address.hpp"
 #include "utils.hpp"
@@ -37,16 +40,20 @@ namespace {
 // This function adds the waf.context.event "virtual" address, specifically
 // meant to be used to tryigger post-processors when there has been an event
 // during the lifecycle of the context.
-void set_context_event_address(object_store &store)
+//
+// Returns the index of the address if it has been registered now, as opposed
+// to by a previous evaluation.
+std::optional<target_index> set_context_event_address(object_store &store)
 {
     static const std::string_view event_addr = "waf.context.event";
     static auto event_addr_idx = get_target_index(event_addr);
 
     if (store.has_target(event_addr_idx)) {
-        return;
+        return std::nullopt;
     }
 
     store.insert_and_apply(event_addr_idx, event_addr, owned_object::make_boolean(true));
+    return event_addr_idx;
 }
 
 void collect_attributes(const object_store &store, const std::vector<rule_result> &results,
@@ -104,9 +111,10 @@ std::pair<bool, owned_object> evaluation_engine::eval(timer &deadline)
         } catch (const ddwaf::timeout_exception &) {}
 
         try {
-            // If no rule targets are available, there is no point in evaluating them
-            const bool should_eval_rules = check_new_rule_targets();
-            const bool should_eval_filters = should_eval_rules || check_new_filter_targets();
+            // Only the rules referencing a target registered in this batch (an
+            // input or a preprocessor output) are evaluated
+            auto selection = select_rules(store_.new_targets());
+            const bool should_eval_filters = selection.has_value() || check_new_filter_targets();
 
             if (should_eval_filters) {
                 // Filters need to be evaluated even if rules don't, otherwise it'll
@@ -114,11 +122,19 @@ std::pair<bool, owned_object> evaluation_engine::eval(timer &deadline)
                 // if an address is new to this run.
                 const auto &policy = eval_filters(deadline);
 
-                if (should_eval_rules) {
-                    verdict = eval_rules(policy, results, deadline);
+                if (selection.has_value()) {
+                    verdict = eval_rules(*selection, policy, results, deadline);
                     if (!event_addr_added && !results.empty()) {
-                        set_context_event_address(store_);
                         event_addr_added = true;
+                        // The rules referencing waf.context.event are evaluated
+                        // right away, as a later batch wouldn't select them
+                        auto event_target = set_context_event_address(store_);
+                        if (event_target.has_value() && verdict != rule_verdict::block) {
+                            auto event_selection = select_rules(std::array{*event_target});
+                            if (event_selection.has_value()) {
+                                verdict = eval_rules(*event_selection, policy, results, deadline);
+                            }
+                        }
                     }
                 }
             }
@@ -245,12 +261,23 @@ exclusion_policy &evaluation_engine::eval_filters(timer &deadline)
 rule_verdict evaluation_engine::eval_rules(
     const exclusion_policy &policy, std::vector<rule_result> &results, timer &deadline)
 {
+    auto selection = select_rules(store_.new_targets());
+    if (!selection.has_value()) {
+        return rule_verdict::none;
+    }
+    return eval_rules(*selection, policy, results, deadline);
+}
+
+rule_verdict evaluation_engine::eval_rules(const rule_selection &selection,
+    const exclusion_policy &policy, std::vector<rule_result> &results, timer &deadline)
+{
     auto verdict = rule_verdict::none;
     for (std::size_t i = 0; i < ruleset_->rule_modules.size(); ++i) {
         const auto &mod = ruleset_->rule_modules[i];
         auto &cache = cache_.rule_modules[i];
 
-        verdict = mod.eval(results, store_, cache, policy, *ruleset_->rule_matchers, deadline);
+        verdict = mod.eval(results, store_, cache, selection.module_rules(i), policy,
+            *ruleset_->rule_matchers, deadline);
         if (verdict == rule_module::verdict_type::block) {
             break;
         }

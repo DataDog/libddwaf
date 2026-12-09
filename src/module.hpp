@@ -13,13 +13,42 @@
 #include "object_store.hpp"
 #include "rule.hpp"
 
+#include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 namespace ddwaf {
+
+// The rules of a module selected for evaluation, as a bitset over rule
+// positions within the module: bit i of word w selects position w * 64 + i
+class selected_rules {
+public:
+    static constexpr std::size_t word_bits = 64;
+
+    explicit selected_rules(std::span<const uint64_t> words) : words_(words) {}
+
+    // Returns the position of the first selected rule within [pos, end), or
+    // end if there is none
+    [[nodiscard]] std::size_t next(std::size_t pos, std::size_t end) const
+    {
+        while (pos < end) {
+            const uint64_t word = words_[pos / word_bits] >> (pos % word_bits);
+            if (word != 0) {
+                return std::min(pos + std::countr_zero(word), end);
+            }
+            pos = ((pos / word_bits) + 1) * word_bits;
+        }
+        return end;
+    }
+
+private:
+    std::span<const uint64_t> words_;
+};
 
 struct rule_collection_cache {
     core_rule::verdict_type type{core_rule::verdict_type::none};
@@ -57,13 +86,18 @@ public:
 
     [[nodiscard]] bool may_expire() const { return policy_ == expiration_policy::expiring; }
 
+    // Rules in evaluation order, a rule's position is its bit in selected_rules
+    [[nodiscard]] std::span<const core_rule *const> get_rules() const { return rules_; }
+    [[nodiscard]] std::size_t size() const { return rules_.size(); }
+
+    // Evaluates, in order, the selected rules
     verdict_type eval(std::vector<rule_result> &results, object_store &store, cache_type &cache,
-        const exclusion_policy &exclusion, const matcher_mapper &dynamic_matchers,
-        ddwaf::timer &deadline) const;
+        selected_rules selected, const exclusion_policy &exclusion,
+        const matcher_mapper &dynamic_matchers, ddwaf::timer &deadline) const;
 
 protected:
     verdict_type eval_with_collections(std::vector<rule_result> &results, object_store &store,
-        cache_type &cache, const exclusion_policy &exclusion,
+        cache_type &cache, selected_rules selected, const exclusion_policy &exclusion,
         const matcher_mapper &dynamic_matchers, ddwaf::timer &deadline) const;
 
     ddwaf::timer &get_deadline(ddwaf::timer &deadline) const;
