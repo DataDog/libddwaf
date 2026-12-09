@@ -11,11 +11,13 @@
 #include <utility>
 #include <vector>
 
+#include "address_bitset.hpp"
 #include "address_registry.hpp"
 #include "condition/base.hpp"
 #include "configuration/common/common.hpp"
 #include "configuration/common/configuration.hpp"
 #include "configuration/common/configuration_collector.hpp"
+#include "configuration/common/context_event.hpp"
 #include "configuration/common/expression_parser.hpp"
 #include "configuration/common/parser_exception.hpp"
 #include "configuration/common/raw_configuration.hpp"
@@ -138,13 +140,19 @@ void parse_filters(const raw_configuration::vector &filter_array, configuration_
                 continue;
             }
 
+            address_bitset addresses;
             if (node.contains("inputs")) {
                 auto filter = parse_input_filter(node, cfg.registry());
+                filter.expr->get_addresses(addresses);
+                filter.filter->get_addresses(addresses);
                 cfg.emplace_filter(id, std::move(filter));
             } else {
                 auto filter = parse_rule_filter(node, cfg.registry());
+                filter.expr->get_addresses(addresses);
                 cfg.emplace_filter(id, std::move(filter));
             }
+            warn_if_context_event(addresses, "Filter", id);
+
             DDWAF_DEBUG("Parsed exclusion filter {}", id);
             info.add_loaded(std::move(id));
         } catch (const unsupported_operator_version &e) {

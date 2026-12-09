@@ -51,7 +51,35 @@ private:
     std::size_t end_;
     std::size_t pos_;
 
+    friend class bitset_view;
     template <typename Allocator, typename OtherIndex> friend class basic_bitset;
+};
+
+// A read-only view of a part of a bitset (see basic_bitset::view), which must
+// outlive it
+class bitset_view {
+public:
+    struct positions {
+        bitset_iterator<std::size_t> first;
+        bitset_iterator<std::size_t> last;
+
+        [[nodiscard]] bitset_iterator<std::size_t> begin() const { return first; }
+        [[nodiscard]] bitset_iterator<std::size_t> end() const { return last; }
+        [[nodiscard]] bool empty() const { return first == last; }
+    };
+
+    // The positions of the set bits within [begin, end)
+    [[nodiscard]] positions range(std::size_t begin, std::size_t end) const
+    {
+        return {.first = {words_, begin, end}, .last = {words_, end, end}};
+    }
+
+private:
+    explicit bitset_view(std::span<const uint64_t> words) : words_(words) {}
+
+    std::span<const uint64_t> words_;
+
+    template <typename Allocator, typename Index> friend class basic_bitset;
 };
 
 // A set of indexes, as a bitset growing as needed. Iterating it yields the
@@ -62,6 +90,21 @@ public:
     basic_bitset() = default;
     // A bitset of at least size bits, all of them unset
     explicit basic_bitset(std::size_t size) : words_(words_for(size), 0) {}
+
+    // Rounds bits up to the first position at or after it where a view() can
+    // begin, e.g. for laying out several bitsets one after another in a single
+    // one, each of them viewable on its own
+    static constexpr std::size_t view_aligned(std::size_t bits)
+    {
+        return words_for(bits) * word_bits;
+    }
+
+    // A view of the bits [first, first + count), first being view_aligned()
+    [[nodiscard]] bitset_view view(std::size_t first, std::size_t count) const
+    {
+        return bitset_view{
+            std::span<const uint64_t>{words_}.subspan(first / word_bits, words_for(count))};
+    }
 
     // Sets the index, growing the bitset if needed
     void set(Index i)

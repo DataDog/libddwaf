@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "bitset.hpp"
 #include "clock.hpp"
 #include "context_allocator.hpp"
 #include "exclusion/common.hpp"
@@ -15,6 +16,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -57,13 +59,19 @@ public:
 
     [[nodiscard]] bool may_expire() const { return policy_ == expiration_policy::expiring; }
 
+    // Rules in evaluation order. Their indexes here are the ones used by the
+    // bitset of selected rules given to eval(), so the order must be the same.
+    [[nodiscard]] std::span<const core_rule *const> get_rules() const { return rules_; }
+
+    // Evaluates, in order, the selected rules: get_rules()[i] is only evaluated
+    // if bit i of selected_rules is set
     verdict_type eval(std::vector<rule_result> &results, object_store &store, cache_type &cache,
-        const exclusion_policy &exclusion, const matcher_mapper &dynamic_matchers,
-        ddwaf::timer &deadline) const;
+        bitset_view selected_rules, const exclusion_policy &exclusion,
+        const matcher_mapper &dynamic_matchers, ddwaf::timer &deadline) const;
 
 protected:
     verdict_type eval_with_collections(std::vector<rule_result> &results, object_store &store,
-        cache_type &cache, const exclusion_policy &exclusion,
+        cache_type &cache, bitset_view selected_rules, const exclusion_policy &exclusion,
         const matcher_mapper &dynamic_matchers, ddwaf::timer &deadline) const;
 
     ddwaf::timer &get_deadline(ddwaf::timer &deadline) const;

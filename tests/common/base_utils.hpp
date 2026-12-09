@@ -11,6 +11,7 @@
 #include "condition/scalar_condition.hpp"
 #include "expression.hpp"
 #include "matcher/base.hpp"
+#include "matcher/exact_match.hpp"
 #include "object.hpp"
 #include "object_store.hpp"
 #include "radixlib.h"
@@ -122,6 +123,20 @@ protected:
     std::vector<condition_parameter> arguments_{};
     std::vector<std::unique_ptr<base_condition>> conditions_{};
 };
+
+// An expression with one condition per target, each matching the value exactly
+inline std::shared_ptr<expression> make_exact_match_expression(
+    const std::vector<std::string> &targets, const std::string &value)
+{
+    expression_builder builder(targets.size());
+    for (const auto &target : targets) {
+        builder.start_condition();
+        builder.add_argument();
+        builder.add_target(target);
+        builder.end_condition<matcher::exact_match>(std::vector<std::string>{value});
+    }
+    return builder.build();
+}
 
 // Convenience structure to build rulesets
 struct ruleset_builder {

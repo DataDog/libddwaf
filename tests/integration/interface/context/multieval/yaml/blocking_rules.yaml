@@ -1,0 +1,62 @@
+version: '2.1'
+rules:
+  - id: block1
+    name: block1
+    tags:
+      type: flow1
+      category: category1
+    conditions:
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: value1
+          regex: block1
+    on_match:
+      - block
+  - id: rule2
+    name: rule2
+    tags:
+      type: flow2
+      category: category2
+    conditions:
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: value2
+          regex: rule2
+  - id: rule3
+    name: rule3
+    tags:
+      type: flow3
+      category: category3
+    conditions:
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: value3
+          regex: rule3
+  - id: on_event
+    name: on_event
+    tags:
+      type: flow4
+      category: category4
+    conditions:
+      - operator: exists
+        parameters:
+          inputs:
+            - address: waf.context.event
+  - id: on_event_and_value4
+    name: on_event_and_value4
+    tags:
+      type: flow5
+      category: category5
+    conditions:
+      - operator: exists
+        parameters:
+          inputs:
+            - address: waf.context.event
+      - operator: match_regex
+        parameters:
+          inputs:
+            - address: value4
+          regex: rule4

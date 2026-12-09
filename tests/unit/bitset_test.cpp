@@ -71,4 +71,38 @@ TEST(TestBitset, OrAndIntersectAcrossSizesAndAllocators)
     EXPECT_EQ(to_vector(ctx), (std::vector<std::size_t>{1, 65, 129}));
 }
 
+TEST(TestBitsetView, Range)
+{
+    bitset bits;
+    bits.set(3);
+    bits.set(63);
+    bits.set(130);
+    const auto view = bits.view(0, 140);
+
+    // Skips a whole empty word
+    EXPECT_EQ(to_vector(view.range(0, 140)), (std::vector<std::size_t>{3, 63, 130}));
+    EXPECT_EQ(to_vector(view.range(4, 140)), (std::vector<std::size_t>{63, 130}));
+    EXPECT_EQ(to_vector(view.range(64, 140)), (std::vector<std::size_t>{130}));
+    EXPECT_TRUE(view.range(131, 140).empty());
+    // The end bounds the range, as for a collection of a module
+    EXPECT_TRUE(view.range(4, 63).empty());
+    EXPECT_TRUE(view.range(0, 3).empty());
+    EXPECT_FALSE(view.range(0, 4).empty());
+}
+
+TEST(TestBitsetView, PartOfBitset)
+{
+    // Two bitsets of 70 bits, laid out one after another
+    const auto second = bitset::view_aligned(70);
+    EXPECT_GE(second, 70);
+    EXPECT_EQ(bitset::view_aligned(second), second);
+
+    bitset bits;
+    bits.set(5);
+    bits.set(second + 2);
+    bits.set(second + 69);
+    EXPECT_EQ(to_vector(bits.view(0, 70).range(0, 70)), (std::vector<std::size_t>{5}));
+    EXPECT_EQ(to_vector(bits.view(second, 70).range(0, 70)), (std::vector<std::size_t>{2, 69}));
+}
+
 } // namespace

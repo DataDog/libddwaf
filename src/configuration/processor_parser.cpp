@@ -11,10 +11,12 @@
 #include <variant>
 #include <vector>
 
+#include "address_bitset.hpp"
 #include "address_registry.hpp"
 #include "configuration/common/common.hpp"
 #include "configuration/common/configuration.hpp"
 #include "configuration/common/configuration_collector.hpp"
+#include "configuration/common/context_event.hpp"
 #include "configuration/common/expression_parser.hpp"
 #include "configuration/common/parser_exception.hpp"
 #include "configuration/common/raw_configuration.hpp"
@@ -174,6 +176,19 @@ void parse_processors(const raw_configuration::vector &processor_array,
                     "processor not used for evaluation or output");
                 continue;
             }
+
+            // Processors used for evaluation are preprocessors
+            if (eval) {
+                address_bitset addresses;
+                expr->get_addresses(addresses);
+                for (const auto &mapping : mappings) {
+                    for (const auto &input : mapping.inputs) {
+                        for (const auto &target : input.targets) { addresses.set(target.index); }
+                    }
+                }
+                warn_if_context_event(addresses, "Preprocessor", id);
+            }
+
             const processor_spec spec{.type = type,
                 .expr = std::move(expr),
                 .mappings = std::move(mappings),

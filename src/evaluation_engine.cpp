@@ -27,6 +27,7 @@
 #include "object_store.hpp"
 #include "processor/base.hpp"
 #include "rule.hpp"
+#include "rule_selection.hpp"
 #include "serializer.hpp"
 #include "target_address.hpp"
 #include "utils.hpp"
@@ -38,6 +39,10 @@ namespace {
 // This function adds the waf.context.event "virtual" address, specifically
 // meant to be used to tryigger post-processors when there has been an event
 // during the lifecycle of the context.
+//
+// It's registered once the rules of the batch have been evaluated, so it never
+// selects a rule: it isn't among the targets of the batch when they're
+// selected, nor among those of any later batch.
 void set_context_event_address(object_store &store)
 {
     static constexpr std::string_view event_addr = address_registry::context_event_address;
@@ -105,8 +110,10 @@ std::pair<bool, owned_object> evaluation_engine::eval(timer &deadline)
         } catch (const ddwaf::timeout_exception &) {}
 
         try {
-            // If no rule targets are available, there is no point in evaluating them
-            const bool should_eval_rules = check_new_rule_targets();
+            // Only the rules referencing a target registered in this batch (an
+            // input or a preprocessor output) are evaluated
+            const rule_selection selection{ruleset_->rule_index, store_.new_targets()};
+            const bool should_eval_rules = !selection.empty();
             const bool should_eval_filters = should_eval_rules || check_new_filter_targets();
 
             if (should_eval_filters) {
@@ -116,7 +123,7 @@ std::pair<bool, owned_object> evaluation_engine::eval(timer &deadline)
                 const auto &policy = eval_filters(deadline);
 
                 if (should_eval_rules) {
-                    verdict = eval_rules(policy, results, deadline);
+                    verdict = eval_rules(selection, policy, results, deadline);
                     if (!event_addr_added && !results.empty()) {
                         set_context_event_address(store_);
                         event_addr_added = true;
@@ -243,7 +250,15 @@ exclusion_policy &evaluation_engine::eval_filters(timer &deadline)
     return cache_.exclusions;
 }
 
+// Test only, see the declaration
 rule_verdict evaluation_engine::eval_rules(
+    const exclusion_policy &policy, std::vector<rule_result> &results, timer &deadline)
+{
+    return eval_rules(
+        rule_selection{ruleset_->rule_index, store_.new_targets()}, policy, results, deadline);
+}
+
+rule_verdict evaluation_engine::eval_rules(const rule_selection &selection,
     const exclusion_policy &policy, std::vector<rule_result> &results, timer &deadline)
 {
     auto verdict = rule_verdict::none;
@@ -251,7 +266,8 @@ rule_verdict evaluation_engine::eval_rules(
         const auto &mod = ruleset_->rule_modules[i];
         auto &cache = cache_.rule_modules[i];
 
-        verdict = mod.eval(results, store_, cache, policy, *ruleset_->rule_matchers, deadline);
+        verdict = mod.eval(results, store_, cache, selection.module_rules(i), policy,
+            *ruleset_->rule_matchers, deadline);
         if (verdict == rule_module::verdict_type::block) {
             break;
         }
