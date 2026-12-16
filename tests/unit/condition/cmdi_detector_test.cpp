@@ -41,7 +41,7 @@ TEST(TestCmdiDetector, InvalidType)
     auto root = object_builder_da::map(
         {{"server.sys.exec.cmd", object_builder_da::map()}, {"server.request.query", "whatever"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -56,7 +56,7 @@ TEST(TestCmdiDetector, EmptyResource)
     auto root = object_builder_da::map({{"server.sys.exec.cmd", object_builder_da::array()},
         {"server.request.query", "whatever"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -103,7 +103,7 @@ TEST(TestCmdiDetector, NoInjection)
 
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -140,7 +140,7 @@ TEST(TestCmdiDetector, NoExecutableInjection)
 
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -194,7 +194,7 @@ TEST(TestCmdiDetector, NoShellInjection)
 
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -228,7 +228,7 @@ TEST(TestCmdiDetector, ExecutableInjectionLinux)
         std::string resource_str = generate_resource_string(resource);
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -276,7 +276,7 @@ TEST(TestCmdiDetector, ExecutableInjectionWindows)
         std::string resource_str = generate_resource_string(resource);
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -319,7 +319,7 @@ TEST(TestCmdiDetector, ExecutableWithSpacesInjection)
         std::string resource_str = generate_resource_string(resource);
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -545,7 +545,7 @@ TEST(TestCmdiDetector, LinuxShellInjection)
         std::string resource_str = generate_resource_string(resource);
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -632,7 +632,7 @@ TEST(TestCmdiDetector, WindowsShellInjection)
         std::string resource_str = generate_resource_string(resource);
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -669,7 +669,7 @@ TEST(TestCmdiDetector, ExecutableInjectionMultipleArguments)
     auto map = root.emplace("server.request.query", object_builder_da::map());
     for (const auto &[key, value] : params) { map.emplace(key, value); }
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -704,7 +704,7 @@ TEST(TestCmdiDetector, EmptyExecutable)
     auto map = root.emplace("server.request.query", object_builder_da::map());
     for (const auto &[key, value] : params) { map.emplace(key, value); }
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -730,7 +730,7 @@ TEST(TestCmdiDetector, ShellInjectionMultipleArguments)
     auto map = root.emplace("server.request.query", object_builder_da::map());
     for (const auto &[key, value] : params) { map.emplace(key, value); }
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -779,7 +779,7 @@ TEST(TestCmdiDetector, NoMatchWithoutTransformer)
     {
         auto root = gen_exec_root({"/usr/bin/curl", "http://malicious"}, "%2Fusr%2Fbin%2Fcurl");
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -791,7 +791,7 @@ TEST(TestCmdiDetector, NoMatchWithoutTransformer)
     {
         auto root = gen_exec_root({"/bin/sh", "-c", "ls -l"}, "ls%20-l");
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -810,7 +810,7 @@ TEST(TestCmdiDetector, MatchExecutableWithTransformer)
 
     auto root = gen_exec_root({"/usr/bin/curl", "http://malicious"}, "%2Fusr%2Fbin%2Fcurl");
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -836,7 +836,7 @@ TEST(TestCmdiDetector, MatchShellCommandWithTransformer)
 
     auto root = gen_exec_root({"/bin/sh", "-c", "ls -l"}, "ls%20-l");
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -864,7 +864,7 @@ TEST(TestCmdiDetector, MatchWithMultipleTransformers)
         auto root =
             gen_exec_root({"/usr/bin/curl", "http://malicious"}, "JTJGdXNyJTJGYmluJTJGY3VybA==");
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -877,7 +877,7 @@ TEST(TestCmdiDetector, MatchWithMultipleTransformers)
         // base64("ls%20-l")
         auto root = gen_exec_root({"/bin/sh", "-c", "ls -l"}, "bHMlMjAtbA==");
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -899,7 +899,7 @@ TEST(TestCmdiDetector, MatchWithUnappliedTransformer)
     {
         auto root = gen_exec_root({"/usr/bin/curl", "http://malicious"}, "/usr/bin/curl");
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -911,7 +911,7 @@ TEST(TestCmdiDetector, MatchWithUnappliedTransformer)
     {
         auto root = gen_exec_root({"/bin/sh", "-c", "ls -l"}, "ls -l");
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -936,7 +936,7 @@ TEST(TestCmdiDetector, MatchWithTransformerWithinContainer)
     array.emplace_back("-c");
     array.emplace_back("ls -l");
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -963,7 +963,7 @@ TEST(TestCmdiDetector, ResourceNotTransformed)
 
     auto root = gen_exec_root({"%2Fbin%2Fsh", "-c", "ls%20-l"}, "ls -l");
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -984,7 +984,7 @@ TEST(TestCmdiDetector, NoMatchOnEmptyTransformedParameter)
     const std::string nulls("\0\0\0\0", 4);
     auto root = gen_exec_root({"/bin/sh", "-c", "ls"}, nulls);
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -1005,7 +1005,7 @@ TEST(TestCmdiDetector, CommentOnlyTransformedParameter)
 
     auto root = gen_exec_root({"/bin/sh", "-c", "ls -l"}, "#");
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -1031,7 +1031,7 @@ TEST(TestCmdiDetector, TimeoutWithNonStringParams)
     array.emplace_back("-c");
     array.emplace_back("ls -l");
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{0s};

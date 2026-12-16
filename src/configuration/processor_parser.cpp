@@ -11,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "address_registry.hpp"
 #include "configuration/common/common.hpp"
 #include "configuration/common/configuration.hpp"
 #include "configuration/common/configuration_collector.hpp"
@@ -27,14 +28,13 @@
 #include "processor/uri_parse.hpp"
 #include "ruleset_info.hpp"
 #include "semver.hpp"
-#include "target_address.hpp"
 #include "version.hpp"
 
 namespace ddwaf {
 
 namespace {
 std::vector<processor_mapping> parse_processor_mappings(
-    const raw_configuration::vector &root, const auto &param_names)
+    const raw_configuration::vector &root, const auto &param_names, address_registry &registry)
 {
     if (root.empty()) {
         throw ddwaf::parsing_error("empty mappings");
@@ -63,15 +63,16 @@ std::vector<processor_mapping> parse_processor_mappings(
                 }
             }
 
-            parameters.emplace_back(
-                processor_parameter{{processor_target{.index = get_target_index(input_address),
+            parameters.emplace_back(processor_parameter{
+                {processor_target{.index = registry.register_address(input_address),
                     .name = std::move(input_address),
                     .key_path = kp}}});
         }
         auto output = at<std::string>(mapping, "output");
         mappings.emplace_back(processor_mapping{.inputs = std::move(parameters),
-            .output = {
-                .index = get_target_index(output), .name = std::move(output), .key_path = {}}});
+            .output = {.index = registry.register_address(output),
+                .name = std::move(output),
+                .key_path = {}}});
     }
 
     return mappings;
@@ -126,28 +127,32 @@ void parse_processors(const raw_configuration::vector &processor_array,
             }
 
             auto conditions_array = at<raw_configuration::vector>(node, "conditions", {});
-            auto expr = parse_simplified_expression(conditions_array);
+            auto expr = parse_simplified_expression(conditions_array, cfg.registry());
 
             auto params = at<raw_configuration::map>(node, "parameters");
             auto mappings_vec = at<raw_configuration::vector>(params, "mappings");
             std::vector<processor_mapping> mappings;
             if (type == processor_type::extract_schema) {
-                mappings = parse_processor_mappings(mappings_vec, extract_schema::param_names);
+                mappings = parse_processor_mappings(
+                    mappings_vec, extract_schema::param_names, cfg.registry());
             } else if (type == processor_type::http_endpoint_fingerprint) {
-                mappings =
-                    parse_processor_mappings(mappings_vec, http_endpoint_fingerprint::param_names);
+                mappings = parse_processor_mappings(
+                    mappings_vec, http_endpoint_fingerprint::param_names, cfg.registry());
             } else if (type == processor_type::http_header_fingerprint) {
-                mappings =
-                    parse_processor_mappings(mappings_vec, http_header_fingerprint::param_names);
+                mappings = parse_processor_mappings(
+                    mappings_vec, http_header_fingerprint::param_names, cfg.registry());
             } else if (type == processor_type::http_network_fingerprint) {
-                mappings =
-                    parse_processor_mappings(mappings_vec, http_network_fingerprint::param_names);
+                mappings = parse_processor_mappings(
+                    mappings_vec, http_network_fingerprint::param_names, cfg.registry());
             } else if (type == processor_type::session_fingerprint) {
-                mappings = parse_processor_mappings(mappings_vec, session_fingerprint::param_names);
+                mappings = parse_processor_mappings(
+                    mappings_vec, session_fingerprint::param_names, cfg.registry());
             } else if (type == processor_type::jwt_decode) {
-                mappings = parse_processor_mappings(mappings_vec, jwt_decode::param_names);
+                mappings =
+                    parse_processor_mappings(mappings_vec, jwt_decode::param_names, cfg.registry());
             } else {
-                mappings = parse_processor_mappings(mappings_vec, uri_parse_processor::param_names);
+                mappings = parse_processor_mappings(
+                    mappings_vec, uri_parse_processor::param_names, cfg.registry());
             }
 
             std::vector<reference_spec> scanners;

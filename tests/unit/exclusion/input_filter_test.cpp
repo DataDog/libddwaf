@@ -16,13 +16,14 @@ using namespace std::literals;
 
 TEST(TestInputFilter, InputExclusionNoConditions)
 {
-    object_store store;
+    auto obj_filter = std::make_shared<object_filter>();
+    obj_filter->insert(get_target_index("query"), {});
+
+    auto store = test::make_store();
 
     auto root = object_builder_da::map({{"query", "value"}});
     store.insert_and_apply(root);
 
-    auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter(
         "filter", std::make_shared<expression>(), {rule.get()}, std::move(obj_filter));
@@ -39,7 +40,10 @@ TEST(TestInputFilter, InputExclusionNoConditions)
 
 TEST(TestInputFilter, ObjectExclusionNoConditions)
 {
-    object_store store;
+    auto obj_filter = std::make_shared<object_filter>();
+    obj_filter->insert(get_target_index("query"), {"params"});
+
+    auto store = test::make_store();
 
     auto root = object_builder_da::map();
     auto child = root.emplace("query", object_builder_da::map());
@@ -47,8 +51,6 @@ TEST(TestInputFilter, ObjectExclusionNoConditions)
 
     store.insert_and_apply(root);
 
-    auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {"params"});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter(
         "filter", std::make_shared<expression>(), {rule.get()}, std::move(obj_filter));
@@ -72,11 +74,11 @@ TEST(TestInputFilter, PersistentInputExclusionWithPersistentCondition)
     builder.end_condition<matcher::ip_match>(std::vector<std::string_view>{"192.168.0.1"});
 
     auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip", {});
+    obj_filter->insert(get_target_index("http.client_ip"), {});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -100,11 +102,11 @@ TEST(TestInputFilter, InputExclusionWithConditionAndTransformers)
 
     auto root = object_builder_da::map({{"usr.id", "ADMIN"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("usr.id"), "usr.id", {});
+    obj_filter->insert(get_target_index("usr.id"), {});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -128,11 +130,11 @@ TEST(TestInputFilter, InputExclusionFailedCondition)
 
     auto root = object_builder_da::map({{"http.client_ip", "192.168.0.2"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip", {});
+    obj_filter->insert(get_target_index("http.client_ip"), {});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -157,11 +159,11 @@ TEST(TestInputFilter, ObjectExclusionWithCondition)
 
     auto child = root.emplace("query", object_builder_da::map({{"params", "value"}}));
 
-    object_store store;
-    store.insert_and_apply(root);
-
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {"params"});
+    obj_filter->insert(get_target_index("query"), {"params"});
+
+    auto store = test::make_store();
+    store.insert_and_apply(root);
 
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
@@ -187,11 +189,11 @@ TEST(TestInputFilter, ObjectExclusionFailedCondition)
     auto root = object_builder_da::map({{"http.client_ip", "192.168.0.2"},
         {"query", object_builder_da::map({{"params", "value"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {"params"});
+    obj_filter->insert(get_target_index("query"), {"params"});
 
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
@@ -217,7 +219,7 @@ TEST(TestInputFilter, InputValidateCachedMatch)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("usr.id"), "usr.id");
+    obj_filter->insert(get_target_index("usr.id"));
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -228,7 +230,7 @@ TEST(TestInputFilter, InputValidateCachedMatch)
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ddwaf::timer deadline{2s};
@@ -238,7 +240,7 @@ TEST(TestInputFilter, InputValidateCachedMatch)
     {
         auto root = object_builder_da::map({{"usr.id", "admin"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ddwaf::timer deadline{2s};
@@ -259,7 +261,7 @@ TEST(TestInputFilter, InputValidateCachedSubcontextMatch)
     builder.end_condition<matcher::ip_match>(std::vector<std::string_view>{"192.168.0.1"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("usr.id"), "usr.id");
+    obj_filter->insert(get_target_index("usr.id"));
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -274,7 +276,7 @@ TEST(TestInputFilter, InputValidateCachedSubcontextMatch)
     objects.emplace_back(object_builder_da::map({{"usr.id", "admin"}}));
 
     input_filter::cache_type ctx_cache;
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
 
     {
         defer cleanup{[&]() { ctx_store.clear_latest_batch(); }};
@@ -338,7 +340,7 @@ TEST(TestInputFilter, InputMatchWithoutCache)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -347,7 +349,7 @@ TEST(TestInputFilter, InputMatchWithoutCache)
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ddwaf::timer deadline{2s};
@@ -358,7 +360,7 @@ TEST(TestInputFilter, InputMatchWithoutCache)
     {
         auto root = object_builder_da::map({{"usr.id", "admin"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ddwaf::timer deadline{2s};
@@ -381,14 +383,14 @@ TEST(TestInputFilter, InputNoMatchWithoutCache)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
     // In this instance we pass a complete store with both addresses but an
     // empty cache on every run to ensure that both conditions are matched on
     // the second run when there isn't a cached match.
-    object_store store;
+    auto store = test::make_store();
 
     std::vector<owned_object> objects;
     objects.emplace_back(object_builder_da::map({{"http.client_ip", "192.168.0.1"}}));
@@ -405,7 +407,7 @@ TEST(TestInputFilter, InputNoMatchWithoutCache)
     {
         store.insert_and_apply(objects[1]);
 
-        auto client_ip_ptr = store.get_target("http.client_ip");
+        auto client_ip_ptr = test::get_target(store, "http.client_ip");
 
         ddwaf::timer deadline{2s};
         input_filter::cache_type cache;
@@ -431,14 +433,14 @@ TEST(TestInputFilter, InputCachedMatchSecondRun)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
     // In this instance we pass a complete store with both addresses but an
     // empty cache on every run to ensure that both conditions are matched on
     // the second run when there isn't a cached match.
-    object_store store;
+    auto store = test::make_store();
     input_filter::cache_type cache;
 
     std::vector<owned_object> objects;
@@ -481,7 +483,7 @@ TEST(TestInputFilter, ObjectValidateCachedMatch)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {"params"});
+    obj_filter->insert(get_target_index("query"), {"params"});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -497,7 +499,7 @@ TEST(TestInputFilter, ObjectValidateCachedMatch)
         {{"usr.id", "admin"}, {"query", object_builder_da::map({{"params", "value"}})}}));
 
     {
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(objects[0]);
 
         ddwaf::timer deadline{2s};
@@ -505,7 +507,7 @@ TEST(TestInputFilter, ObjectValidateCachedMatch)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(objects[1]);
 
         ddwaf::timer deadline{2s};
@@ -530,7 +532,7 @@ TEST(TestInputFilter, ObjectMatchWithoutCache)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {"params"});
+    obj_filter->insert(get_target_index("query"), {"params"});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -539,7 +541,7 @@ TEST(TestInputFilter, ObjectMatchWithoutCache)
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"},
             {"query", object_builder_da::map({{"params", "value"}})}});
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ddwaf::timer deadline{2s};
@@ -551,7 +553,7 @@ TEST(TestInputFilter, ObjectMatchWithoutCache)
 
         auto root = object_builder_da::map(
             {{"usr.id", "admin"}, {"query", object_builder_da::map({{"params", "value"}})}});
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ddwaf::timer deadline{2s};
@@ -574,14 +576,14 @@ TEST(TestInputFilter, ObjectNoMatchWithoutCache)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {"params"});
+    obj_filter->insert(get_target_index("query"), {"params"});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
     // In this instance we pass a complete store with both addresses but an
     // empty cache on every run to ensure that both conditions are matched on
     // the second run when there isn't a cached match.
-    object_store store;
+    auto store = test::make_store();
 
     std::vector<owned_object> objects;
     objects.emplace_back(object_builder_da::map({{"http.client_ip", "192.168.0.1"},
@@ -622,14 +624,14 @@ TEST(TestInputFilter, ObjectCachedMatchSecondRun)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {"params"});
+    obj_filter->insert(get_target_index("query"), {"params"});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
     // In this instance we pass a complete store with both addresses but an
     // empty cache on every run to ensure that both conditions are matched on
     // the second run when there isn't a cached match.
-    object_store store;
+    auto store = test::make_store();
     input_filter::cache_type cache;
 
     std::vector<owned_object> objects;
@@ -671,7 +673,7 @@ TEST(TestInputFilter, MatchWithDynamicMatcher)
     builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("query"), "query", {"params"});
+    obj_filter->insert(get_target_index("query"), {"params"});
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     input_filter filter("filter", builder.build(), {rule.get()}, std::move(obj_filter));
 
@@ -682,7 +684,7 @@ TEST(TestInputFilter, MatchWithDynamicMatcher)
         {"usr.id", "admin"}, {"query", object_builder_da::map({{"params", "value"}})}}));
 
     {
-        object_store store;
+        auto store = test::make_store();
         input_filter::cache_type cache;
 
         store.insert_and_apply(objects[0]);
@@ -693,7 +695,7 @@ TEST(TestInputFilter, MatchWithDynamicMatcher)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         input_filter::cache_type cache;
 
         store.insert_and_apply(objects[1]);

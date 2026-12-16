@@ -43,7 +43,7 @@ TEST(TestScalarCondition, NoMatch)
 
     auto root = object_builder_da::map({{"server.request.uri.raw", owned_object{}}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -58,7 +58,7 @@ TEST(TestScalarCondition, Timeout)
 
     auto root = object_builder_da::map({{"server.request.uri.raw", owned_object{}}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{0s};
@@ -73,7 +73,7 @@ TEST(TestScalarCondition, SimpleMatch)
 
     auto root = object_builder_da::map({{"server.request.uri.raw", "hello"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -92,14 +92,14 @@ TEST(TestScalarCondition, CachedMatch)
     auto root = object_builder_da::map({{"server.request.uri.raw", "hello"}});
 
     {
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ASSERT_TRUE(cond.eval(cache, store, {}, {}, deadline));
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ASSERT_FALSE(cond.eval(cache, store, {}, {}, deadline));
@@ -117,7 +117,7 @@ TEST(TestScalarCondition, SimpleMatchOnKeys)
     auto root = object_builder_da::map(
         {{"server.request.uri.raw", object_builder_da::map({{"hello", "hello"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};

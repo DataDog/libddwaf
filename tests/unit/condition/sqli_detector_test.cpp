@@ -38,7 +38,7 @@ TEST_P(DialectTestFixture, InvalidSql)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", dialect}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -62,7 +62,7 @@ TEST_P(DialectTestFixture, InjectionWithoutTokens)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", dialect}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -98,7 +98,7 @@ TEST_P(DialectTestFixture, BenignInjections)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", dialect}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -147,7 +147,7 @@ TEST_P(DialectTestFixture, MaliciousInjections)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", dialect}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -216,7 +216,7 @@ TEST_P(DialectTestFixture, Tautologies)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", dialect}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -259,7 +259,7 @@ TEST_P(DialectTestFixture, Comments)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", dialect}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -299,7 +299,7 @@ TEST(TestSqliDetectorMySql, Comments)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", "mysql"}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -342,7 +342,7 @@ TEST(TestSqliDetectorMySql, Tautologies)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", "mysql"}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -388,7 +388,7 @@ TEST(TestSqliDetectorPgSql, Tautologies)
         auto root = object_builder_da::map({{"server.db.statement", statement},
             {"server.db.system", "pgsql"}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -435,7 +435,7 @@ TEST(TestSqliDetectorTransformers, NoMatchWithoutTransformer)
     auto root = object_builder_da::map({{"server.db.statement", sqli_statement},
         {"server.db.system", "mysql"}, {"server.request.query", "%27%20OR%20%271%27%3D%271"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -451,7 +451,7 @@ TEST(TestSqliDetectorTransformers, MatchWithTransformer)
     auto root = object_builder_da::map({{"server.db.statement", sqli_statement},
         {"server.db.system", "mysql"}, {"server.request.query", "%27%20OR%20%271%27%3D%271"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -478,7 +478,7 @@ TEST(TestSqliDetectorTransformers, MatchWithMultipleTransformers)
         {{"server.db.statement", sqli_statement}, {"server.db.system", "mysql"},
             {"server.request.query", "JTI3JTIwT1IlMjAlMjcxJTI3JTNEJTI3MQ=="}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -498,7 +498,7 @@ TEST(TestSqliDetectorTransformers, MatchWithUnappliedTransformer)
     auto root = object_builder_da::map({{"server.db.statement", sqli_statement},
         {"server.db.system", "mysql"}, {"server.request.query", sqli_payload}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -519,7 +519,7 @@ TEST(TestSqliDetectorTransformers, MatchWithTransformerWithinContainer)
             {"server.request.query", object_builder_da::map({{"harmless", "not+an+injection"},
                                          {"payload", "%27%20OR%20%271%27%3D%271"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -548,7 +548,7 @@ TEST(TestSqliDetectorTransformers, ResourceNotTransformed)
         {{"server.db.statement", R"(SELECT%20*%20FROM%20t%20WHERE%20id%20=%20''%20OR%20'1'='1')"},
             {"server.db.system", "mysql"}, {"server.request.query", sqli_payload}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -567,7 +567,7 @@ TEST(TestSqliDetectorTransformers, NoMatchOnUntransformedParameter)
     auto root = object_builder_da::map({{"server.db.statement", sqli_statement},
         {"server.db.system", "mysql"}, {"server.request.query", sqli_payload}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -586,7 +586,7 @@ TEST(TestSqliDetectorTransformers, NoMatchOnEmptyTransformedParameter)
     auto root = object_builder_da::map({{"server.db.statement", sqli_statement},
         {"server.db.system", "mysql"}, {"server.request.query", nulls}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -611,7 +611,7 @@ TEST(TestSqliDetectorTransformers, TimeoutWithNonMatchingParams)
         array.emplace_back("no-injection-here-" + std::to_string(i));
     }
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{0s};

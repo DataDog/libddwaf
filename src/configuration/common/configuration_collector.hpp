@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "address_registry.hpp"
 #include "configuration/common/configuration.hpp"
 #include "obfuscator.hpp"
 #include "rule.hpp"
@@ -19,8 +20,9 @@ namespace ddwaf {
 
 class configuration_collector {
 public:
-    configuration_collector(configuration_change_spec &change, configuration_spec &config)
-        : change_(change), config_(config){};
+    configuration_collector(
+        configuration_change_spec &change, configuration_spec &config, address_registry &registry)
+        : change_(change), config_(config), registry_(registry){};
     configuration_collector(const configuration_collector &) = delete;
     configuration_collector &operator=(const configuration_collector &) = delete;
     configuration_collector(configuration_collector &&) = delete;
@@ -53,6 +55,9 @@ public:
     }
 
     [[nodiscard]] bool contains_obfuscator() const { return config_.obfuscator != nullptr; }
+
+    // Registry of the ids of the addresses referenced by the parsed specs
+    [[nodiscard]] address_registry &registry() const { return registry_; }
 
     void emplace_rule(std::string id, rule_spec spec)
     {
@@ -175,6 +180,7 @@ public:
 protected:
     configuration_change_spec &change_;
     configuration_spec &config_;
+    address_registry &registry_;
 };
 
 } // namespace ddwaf

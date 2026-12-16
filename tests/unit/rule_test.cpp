@@ -32,7 +32,7 @@ TEST(TestRule, Match)
     auto root = object_builder_da::map();
     root.emplace("http.client_ip", "192.168.0.1");
 
-    object_store store;
+    auto store = test::make_store();
 
     ddwaf::timer deadline{2s};
 
@@ -85,7 +85,7 @@ TEST(TestRule, NoMatch)
 
     auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -119,7 +119,7 @@ TEST(TestRule, ValidateCachedMatch)
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -130,7 +130,7 @@ TEST(TestRule, ValidateCachedMatch)
     {
         auto root = object_builder_da::map({{"usr.id", "admin"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -187,7 +187,7 @@ TEST(TestRule, MatchWithoutCache)
     // In this instance we pass a complete store with both addresses but an
     // empty cache on every run to ensure that both conditions are matched on
     // the second run when there isn't a cached match.
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
         store.insert_and_apply(std::move(root));
@@ -253,7 +253,7 @@ TEST(TestRule, NoMatchWithoutCache)
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -265,7 +265,7 @@ TEST(TestRule, NoMatchWithoutCache)
     {
         auto root = object_builder_da::map({{"usr.id", "admin"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -300,7 +300,7 @@ TEST(TestRule, FullCachedMatchSecondRun)
         auto root =
             object_builder_da::map({{"http.client_ip", "192.168.0.1"}, {"usr.id", "admin"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -313,7 +313,7 @@ TEST(TestRule, FullCachedMatchSecondRun)
         auto root =
             object_builder_da::map({{"http.client_ip", "192.168.0.1"}, {"usr.id", "admin"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -335,10 +335,10 @@ TEST(TestRule, ExcludeObject)
     core_rule rule("id", "name", std::move(tags), builder.build(), {"update", "block", "passlist"});
 
     auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
-    std::unordered_set<object_cache_key> excluded_set{store.get_target("http.client_ip")};
+    std::unordered_set<object_cache_key> excluded_set{test::get_target(store, "http.client_ip")};
 
     ddwaf::timer deadline{2s};
 

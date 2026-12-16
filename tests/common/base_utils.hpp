@@ -5,10 +5,14 @@
 // Copyright 2021 Datadog, Inc.
 #pragma once
 
+#include "address_registry.hpp"
+#include "address_table.hpp"
 #include "condition/negated_scalar_condition.hpp"
 #include "condition/scalar_condition.hpp"
 #include "expression.hpp"
 #include "matcher/base.hpp"
+#include "object.hpp"
+#include "object_store.hpp"
 #include "radixlib.h"
 #include "ruleset.hpp"
 
@@ -18,7 +22,44 @@
 
 #define LSTRARG(value) value, sizeof(value) - 1
 
+namespace ddwaf {
+
+// Returns the id of the address in the process-global test address registry,
+// registering it first if needed
+target_index get_target_index(std::string_view address);
+
+namespace test {
+
+// Process-global address registry of the unit tests, standing in for the
+// registry of the builder
+address_registry &global_address_registry();
+
+// Snapshot of the global address registry, as of the call; every snapshot is
+// retained until the process exits
+std::shared_ptr<const address_table> global_address_table();
+
+// Store resolving the addresses of its inputs through a snapshot of the global
+// address registry, as of the call: the addresses of the inputs must have been
+// registered before, e.g. by building the conditions reading them
+object_store make_store();
+
+// The target of the store for the address, or an empty view if the address
+// isn't registered in the global address registry or the store lacks it
+object_view get_target(const object_store &store, std::string_view address);
+
+} // namespace test
+
+} // namespace ddwaf
+
 namespace ddwaf::test {
+
+// Number of set bits of a bitset
+template <typename Bitset> std::size_t count(const Bitset &bits)
+{
+    std::size_t n = 0;
+    for ([[maybe_unused]] const auto i : bits) { ++n; }
+    return n;
+}
 
 class expression_builder {
 public:
@@ -136,6 +177,7 @@ struct ruleset_builder {
     {
         auto ruleset = std::make_shared<ddwaf::ruleset>();
         ruleset->obfuscator = std::make_shared<ddwaf::match_obfuscator>();
+        ruleset->address_table = global_address_table();
 
         ruleset->insert_preprocessors(preprocessors);
         ruleset->insert_rules(base_rules, user_rules);

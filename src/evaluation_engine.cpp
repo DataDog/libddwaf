@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "address_registry.hpp"
 #include "attribute_collector.hpp"
 #include "clock.hpp"
 #include "evaluation_engine.hpp"
@@ -39,8 +40,8 @@ namespace {
 // during the lifecycle of the context.
 void set_context_event_address(object_store &store)
 {
-    static const std::string_view event_addr = "waf.context.event";
-    static auto event_addr_idx = get_target_index(event_addr);
+    static constexpr std::string_view event_addr = address_registry::context_event_address;
+    static constexpr target_index event_addr_idx = address_registry::context_event_index;
 
     if (store.has_target(event_addr_idx)) {
         return;

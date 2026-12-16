@@ -25,7 +25,7 @@ TEST(TestShiDetectorArray, InvalidType)
     auto root = object_builder_da::map(
         {{"server.sys.shell.cmd", object_builder_da::map()}, {"server.request.query", "whatever"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -40,7 +40,7 @@ TEST(TestShiDetectorArray, EmptyResource)
     auto root = object_builder_da::map({{"server.sys.shell.cmd", object_builder_da::array()},
         {"server.request.query", "whatever"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -55,7 +55,7 @@ TEST(TestShiDetectorArray, InvalidTypeWithinArray)
         {"server.sys.shell.cmd", object_builder_da::array({"ls", "-l", ";", 22,
                                      object_builder_da::map(), "cat /etc/passwd"})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -111,7 +111,7 @@ TEST(TestShiDetectorArray, NoMatchAndFalsePositives)
         auto array = root.emplace("server.sys.shell.cmd", object_builder_da::array());
         for (const auto &arg : resource) { array.emplace_back(arg); }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -154,7 +154,7 @@ TEST(TestShiDetectorArray, ExecutablesAndRedirections)
             resource_str.append(arg);
         }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -207,7 +207,7 @@ TEST(TestShiDetectorArray, OverlappingInjections)
             resource_str.append(arg);
         }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -246,7 +246,7 @@ TEST(TestShiDetectorArray, InjectionsWithinCommandSubstitution)
             resource_str.append(arg);
         }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -289,7 +289,7 @@ TEST(TestShiDetectorArray, InjectionsWithinProcessSubstitution)
             resource_str.append(arg);
         }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -338,7 +338,7 @@ TEST(TestShiDetectorArray, OffByOnePayloadsMatch)
             resource_str.append(arg);
         }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -387,7 +387,7 @@ TEST(TestShiDetectorArray, NoMatchWithoutTransformer)
     auto root = gen_shell_array_root(
         {"ls", ";echo hello"}, object_builder_da::map({{"query", "%3Becho%20hello"}}));
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -404,7 +404,7 @@ TEST(TestShiDetectorArray, MatchWithTransformer)
     auto root = gen_shell_array_root(
         {"ls", ";echo hello"}, object_builder_da::map({{"query", "%3Becho%20hello"}}));
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -430,7 +430,7 @@ TEST(TestShiDetectorArray, MatchWithMultipleTransformers)
     auto root = gen_shell_array_root(
         {"ls", ";echo hello"}, object_builder_da::map({{"query", "JTNCZWNobyUyMGhlbGxv"}}));
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -451,7 +451,7 @@ TEST(TestShiDetectorArray, MatchWithUnappliedTransformer)
     auto root = gen_shell_array_root(
         {"ls", ";echo hello"}, object_builder_da::map({{"query", ";echo hello"}}));
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -475,7 +475,7 @@ TEST(TestShiDetectorArray, ResourceNotTransformed)
     auto root = gen_shell_array_root(
         {"ls", "%3Becho%20hello"}, object_builder_da::map({{"query", ";echo hello"}}));
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};

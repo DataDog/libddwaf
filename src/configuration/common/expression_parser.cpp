@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "address_registry.hpp"
 #include "condition/base.hpp"
 #include "condition/cmdi_detector.hpp"
 #include "condition/exists.hpp"
@@ -40,7 +41,6 @@
 #include "matcher/phrase_match.hpp"
 #include "matcher/regex_match.hpp"
 #include "matcher/regex_match_with_checksum.hpp"
-#include "target_address.hpp"
 #include "transformer/base.hpp"
 #include "utils.hpp"
 
@@ -50,7 +50,7 @@ namespace {
 
 template <typename T>
 std::vector<condition_parameter> parse_arguments(const raw_configuration::map &params,
-    data_source source, const std::vector<transformer_id> &transformers)
+    data_source source, const std::vector<transformer_id> &transformers, address_registry &registry)
 {
     const auto &specification = T::arguments();
     std::vector<condition_parameter> definitions;
@@ -95,7 +95,7 @@ std::vector<condition_parameter> parse_arguments(const raw_configuration::map &p
             auto it = input.find("transformers");
             if (it == input.end()) {
                 targets.emplace_back(condition_target{.name = address,
-                    .index = get_target_index(address),
+                    .index = registry.register_address(address),
                     .key_path = std::move(kp),
                     .transformers = transformers,
                     .source = source});
@@ -108,7 +108,7 @@ std::vector<condition_parameter> parse_arguments(const raw_configuration::map &p
                 source = data_source::values;
                 auto new_transformers = parse_transformers(input_transformers, source);
                 targets.emplace_back(condition_target{.name = address,
-                    .index = get_target_index(address),
+                    .index = registry.register_address(address),
                     .key_path = std::move(kp),
                     .transformers = std::move(new_transformers),
                     .source = source});
@@ -121,30 +121,30 @@ std::vector<condition_parameter> parse_arguments(const raw_configuration::map &p
 
 template <typename T, typename... Matchers>
 auto build_condition(std::string_view operator_name, const raw_configuration::map &params,
-    data_source source, const std::vector<transformer_id> &transformers)
+    data_source source, const std::vector<transformer_id> &transformers, address_registry &registry)
 {
     auto [data_id, matcher] = parse_matcher<Matchers...>(operator_name, params);
-    auto arguments = parse_arguments<T>(params, source, transformers);
+    auto arguments = parse_arguments<T>(params, source, transformers, registry);
     return std::make_unique<T>(std::move(matcher), data_id, std::move(arguments));
 }
 
 template <typename Condition>
 auto build_versioned_condition(std::string_view operator_name, unsigned version,
     const raw_configuration::map &params, data_source source,
-    const std::vector<transformer_id> &transformers)
+    const std::vector<transformer_id> &transformers, address_registry &registry)
 {
     if (version > Condition::version) {
         throw unsupported_operator_version(operator_name, version, Condition::version);
     }
 
-    auto arguments = parse_arguments<Condition>(params, source, transformers);
+    auto arguments = parse_arguments<Condition>(params, source, transformers, registry);
     return std::make_unique<Condition>(std::move(arguments));
 }
 
 template <>
 auto build_versioned_condition<ssrf_detector>(std::string_view operator_name, unsigned version,
     const raw_configuration::map &params, data_source source,
-    const std::vector<transformer_id> &transformers)
+    const std::vector<transformer_id> &transformers, address_registry &registry)
 {
     if (version > ssrf_detector::version) {
         throw unsupported_operator_version(operator_name, version, ssrf_detector::version);
@@ -188,7 +188,7 @@ auto build_versioned_condition<ssrf_detector>(std::string_view operator_name, un
         forbidden_ips = static_cast<std::vector<std::string_view>>(it->second);
     }
 
-    auto arguments = parse_arguments<ssrf_detector>(params, source, transformers);
+    auto arguments = parse_arguments<ssrf_detector>(params, source, transformers, registry);
     return std::make_unique<ssrf_detector>(std::move(arguments), opts, std::move(allowed_schemes),
         std::move(forbidden_domains), forbidden_ips);
 }
@@ -196,7 +196,7 @@ auto build_versioned_condition<ssrf_detector>(std::string_view operator_name, un
 } // namespace
 
 std::shared_ptr<expression> parse_expression(const raw_configuration::vector &conditions_array,
-    data_source source, const std::vector<transformer_id> &transformers)
+    data_source source, const std::vector<transformer_id> &transformers, address_registry &registry)
 {
     std::vector<std::unique_ptr<base_condition>> conditions;
     for (const auto &cond_param : conditions_array) {
@@ -218,46 +218,47 @@ std::shared_ptr<expression> parse_expression(const raw_configuration::vector &co
 
         if (operator_name == "lfi_detector") {
             conditions.emplace_back(build_versioned_condition<lfi_detector>(
-                operator_name, version, params, source, transformers));
+                operator_name, version, params, source, transformers, registry));
         } else if (operator_name == "ssrf_detector") {
             conditions.emplace_back(build_versioned_condition<ssrf_detector>(
-                operator_name, version, params, source, transformers));
+                operator_name, version, params, source, transformers, registry));
         } else if (operator_name == "sqli_detector") {
             conditions.emplace_back(build_versioned_condition<sqli_detector>(
-                operator_name, version, params, source, transformers));
+                operator_name, version, params, source, transformers, registry));
         } else if (operator_name == "shi_detector") {
             conditions.emplace_back(build_versioned_condition<shi_detector>(
-                operator_name, version, params, source, transformers));
+                operator_name, version, params, source, transformers, registry));
         } else if (operator_name == "cmdi_detector") {
             conditions.emplace_back(build_versioned_condition<cmdi_detector>(
-                operator_name, version, params, source, transformers));
+                operator_name, version, params, source, transformers, registry));
         } else if (operator_name == "exists") {
-            auto arguments = parse_arguments<exists_condition>(params, source, transformers);
+            auto arguments =
+                parse_arguments<exists_condition>(params, source, transformers, registry);
             conditions.emplace_back(std::make_unique<exists_condition>(std::move(arguments)));
         } else if (operator_name == "!exists") {
             auto arguments =
-                parse_arguments<negated_exists_condition>(params, source, transformers);
+                parse_arguments<negated_exists_condition>(params, source, transformers, registry);
             conditions.emplace_back(
                 std::make_unique<negated_exists_condition>(std::move(arguments)));
         } else if (operator_name == "lower_equal") {
             conditions.emplace_back(
                 build_condition<negated_scalar_condition, matcher::greater_than<>>(
-                    "greater_than", params, source, transformers));
+                    "greater_than", params, source, transformers, registry));
         } else if (operator_name == "greater_equal") {
             conditions.emplace_back(
                 build_condition<negated_scalar_condition, matcher::lower_than<>>(
-                    "lower_than", params, source, transformers));
+                    "lower_than", params, source, transformers, registry));
         } else if (operator_name.starts_with('!')) {
-            conditions.emplace_back(
-                build_condition<negated_scalar_condition, matcher::ip_match, matcher::exact_match,
-                    matcher::regex_match, matcher::regex_match_with_checksum, matcher::phrase_match,
-                    matcher::equals<>>(operator_name.substr(1), params, source, transformers));
+            conditions.emplace_back(build_condition<negated_scalar_condition, matcher::ip_match,
+                matcher::exact_match, matcher::regex_match, matcher::regex_match_with_checksum,
+                matcher::phrase_match, matcher::equals<>>(
+                operator_name.substr(1), params, source, transformers, registry));
         } else {
             conditions.emplace_back(build_condition<scalar_condition, matcher::equals<>,
                 matcher::exact_match, matcher::greater_than<>, matcher::ip_match, matcher::is_sqli,
                 matcher::is_xss, matcher::lower_than<>, matcher::phrase_match, matcher::regex_match,
                 matcher::regex_match_with_checksum, matcher::hidden_ascii_match>(
-                operator_name, params, source, transformers));
+                operator_name, params, source, transformers, registry));
         }
     }
 
@@ -265,9 +266,9 @@ std::shared_ptr<expression> parse_expression(const raw_configuration::vector &co
 }
 
 std::shared_ptr<expression> parse_simplified_expression(
-    const raw_configuration::vector &conditions_array)
+    const raw_configuration::vector &conditions_array, address_registry &registry)
 {
-    return parse_expression(conditions_array, data_source::values, {});
+    return parse_expression(conditions_array, data_source::values, {}, registry);
 }
 
 } // namespace ddwaf

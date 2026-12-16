@@ -21,7 +21,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithoutTargets)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -85,7 +85,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithTargetByTags)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -149,7 +149,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithoutScanners)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -214,7 +214,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithScannerById)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -279,7 +279,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithExcludedScannerById)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -344,7 +344,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithScannerByTags)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -409,7 +409,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithExcludedScannerByTags)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -474,7 +474,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithMultipleTargets)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -539,7 +539,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithIncludeAndExcludeScanners)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);
@@ -604,7 +604,7 @@ TEST(TestProcessorOverrideParser, ParseOverrideWithMultipleTargetsAndScanners)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto override_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processor_overrides(override_array, collector, section);

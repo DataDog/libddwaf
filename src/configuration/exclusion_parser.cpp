@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "address_registry.hpp"
 #include "condition/base.hpp"
 #include "configuration/common/common.hpp"
 #include "configuration/common/configuration.hpp"
@@ -25,18 +26,18 @@
 #include "log.hpp"
 #include "ruleset_info.hpp"
 #include "semver.hpp"
-#include "target_address.hpp"
 #include "version.hpp"
 
 namespace ddwaf {
 
 namespace {
 
-input_filter_spec parse_input_filter(const raw_configuration::map &filter)
+input_filter_spec parse_input_filter(
+    const raw_configuration::map &filter, address_registry &registry)
 {
     // Check for conditions first
     auto conditions_array = at<raw_configuration::vector>(filter, "conditions", {});
-    auto expr = parse_expression(conditions_array, data_source::values, {});
+    auto expr = parse_expression(conditions_array, data_source::values, {}, registry);
 
     std::vector<reference_spec> rules_target;
     auto rules_target_array = at<raw_configuration::vector>(filter, "rules_target", {});
@@ -55,10 +56,10 @@ input_filter_spec parse_input_filter(const raw_configuration::map &filter)
         auto input_map = static_cast<raw_configuration::map>(input_param);
         auto address = at<std::string>(input_map, "address");
 
-        auto target = get_target_index(address);
+        auto target = registry.register_address(address);
         auto key_path = at<std::vector<std::string_view>>(input_map, "key_path", {});
 
-        obj_filter->insert(target, std::move(address), key_path);
+        obj_filter->insert(target, key_path);
     }
 
     if (expr->empty() && obj_filter->empty()) {
@@ -70,11 +71,11 @@ input_filter_spec parse_input_filter(const raw_configuration::map &filter)
         .targets = std::move(rules_target)};
 }
 
-rule_filter_spec parse_rule_filter(const raw_configuration::map &filter)
+rule_filter_spec parse_rule_filter(const raw_configuration::map &filter, address_registry &registry)
 {
     // Check for conditions first
     auto conditions_array = at<raw_configuration::vector>(filter, "conditions", {});
-    auto expr = parse_expression(conditions_array, data_source::values, {});
+    auto expr = parse_expression(conditions_array, data_source::values, {}, registry);
 
     std::vector<reference_spec> rules_target;
     auto rules_target_array = at<raw_configuration::vector>(filter, "rules_target", {});
@@ -138,10 +139,10 @@ void parse_filters(const raw_configuration::vector &filter_array, configuration_
             }
 
             if (node.contains("inputs")) {
-                auto filter = parse_input_filter(node);
+                auto filter = parse_input_filter(node, cfg.registry());
                 cfg.emplace_filter(id, std::move(filter));
             } else {
-                auto filter = parse_rule_filter(node);
+                auto filter = parse_rule_filter(node, cfg.registry());
                 cfg.emplace_filter(id, std::move(filter));
             }
             DDWAF_DEBUG("Parsed exclusion filter {}", id);
