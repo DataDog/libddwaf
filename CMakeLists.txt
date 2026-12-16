@@ -21,7 +21,7 @@ endif()
 configure_file(src/version.hpp.in
     ${CMAKE_CURRENT_BINARY_DIR}/generated/version.hpp)
 
-set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -109,7 +109,11 @@ target_include_directories(lib_rapidjson INTERFACE
 
 set(LIBDDWAF_PRIVATE_LIBRARIES lib_rapidjson)
 if(NOT MSVC AND LIBDDWAF_TESTING AND LIBDDWAF_TEST_COVERAGE)
+    # The library's objects are built with --coverage (cmake/objects.cmake):
+    # the shared library needs gcov, and so does whatever links the objects or
+    # the static library, which take it from LIBDDWAF_INTERFACE_LIBRARIES.
     list(APPEND LIBDDWAF_PRIVATE_LIBRARIES gcov)
+    list(APPEND LIBDDWAF_INTERFACE_LIBRARIES gcov)
 endif()
 
 add_subdirectory(third_party EXCLUDE_FROM_ALL)

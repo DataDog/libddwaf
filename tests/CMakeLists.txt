@@ -21,7 +21,6 @@ endif()
 set(LIBDDWAF_TEST_LIBRARIES lib_gtest lib_gmock libddwaf_objects lib_yamlcpp lib_rapidjson)
 if(NOT MSVC AND LIBDDWAF_TEST_COVERAGE)
     target_compile_options(waf_test PRIVATE -ggdb --coverage)
-    list(APPEND LIBDDWAF_TEST_LIBRARIES gcov)
 else()
   set_target_properties(waf_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY_DEBUG ".")
   set_target_properties(waf_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE ".")
@@ -29,8 +28,7 @@ else()
   set_target_properties(waf_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO ".")
 endif()
 
-target_link_libraries(waf_test PRIVATE ${LIBDDWAF_PRIVATE_LIBRARIES}
-    ${LIBDDWAF_INTERFACE_LIBRARIES} ${LIBDDWAF_TEST_LIBRARIES})
+target_link_libraries(waf_test PRIVATE ${LIBDDWAF_TEST_LIBRARIES})
 
 add_custom_target(test
     COMMAND ${CMAKE_BINARY_DIR}/tests/waf_test
@@ -42,4 +40,6 @@ add_custom_target(test_valgrind
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests)
 add_dependencies(test_valgrind waf_test)
 
-
+if((LINUX OR MSVC) AND LIBDDWAF_BUILD_SHARED AND LIBDDWAF_BUILD_STATIC)
+    add_subdirectory(exit_gate)
+endif()
