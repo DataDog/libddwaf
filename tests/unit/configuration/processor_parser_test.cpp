@@ -21,7 +21,7 @@ TEST(TestProcessorParser, ParseNoGenerator)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -83,7 +83,7 @@ TEST(TestProcessorParser, ParseNoID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -145,7 +145,7 @@ TEST(TestProcessorParser, ParseNoParameters)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -208,7 +208,7 @@ TEST(TestProcessorParser, ParseNoMappings)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -271,7 +271,7 @@ TEST(TestProcessorParser, ParseEmptyMappings)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -334,7 +334,7 @@ TEST(TestProcessorParser, ParseNoInput)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -397,7 +397,7 @@ TEST(TestProcessorParser, ParseEmptyInput)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -460,7 +460,7 @@ TEST(TestProcessorParser, ParseNoOutput)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -523,7 +523,7 @@ TEST(TestProcessorParser, ParseUnknownGenerator)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -564,7 +564,7 @@ TEST(TestProcessorParser, ParseUseless)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -627,7 +627,7 @@ TEST(TestProcessorParser, ParsePreprocessor)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -646,7 +646,7 @@ TEST(TestProcessorParser, ParsePreprocessorWithOutput)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -665,7 +665,7 @@ TEST(TestProcessorParser, ParsePostprocessor)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -684,7 +684,7 @@ TEST(TestProcessorParser, ParseDuplicate)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -727,7 +727,7 @@ TEST(TestProcessorParser, IncompatibleMinVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -785,7 +785,7 @@ TEST(TestProcessorParser, IncompatibleMaxVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);
@@ -843,7 +843,7 @@ TEST(TestProcessorParser, CompatibleVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_processors(array, collector, section);

@@ -8,14 +8,14 @@
 
 #include <array>
 #include <memory>
-#include <string>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "action_mapper.hpp"
+#include "address_bitset.hpp"
+#include "address_table.hpp"
 #include "builder/module_builder.hpp"
 #include "exclusion/input_filter.hpp"
 #include "exclusion/rule_filter.hpp"
@@ -25,6 +25,7 @@
 #include "obfuscator.hpp"
 #include "processor/base.hpp"
 #include "rule.hpp"
+#include "rule_selection.hpp"
 #include "scanner.hpp"
 #include "target_address.hpp"
 
@@ -43,6 +44,7 @@ struct ruleset {
 
         rule_module_set_builder builder;
         rule_modules = builder.build(*base_rules, *user_rules);
+        rule_index = rule_selection::index{rule_modules};
     }
 
     void insert_filters(std::shared_ptr<const std::vector<rule_filter>> filters)
@@ -71,33 +73,15 @@ struct ruleset {
         for (const auto &proc : *postprocessors) { proc->get_addresses(postprocessor_addresses); }
     }
 
+    // Names of the addresses used by the rules, filters and processors of the
+    // ruleset, each once; the strings are owned by the address table
     [[nodiscard]] const std::vector<const char *> &get_root_addresses()
     {
         if (root_addresses.empty()) {
-            std::unordered_set<target_index> known_targets;
-            for (const auto &[index, str] : rule_addresses) {
-                const auto &[it, res] = known_targets.emplace(index);
-                if (res) {
-                    root_addresses.emplace_back(str.c_str());
-                }
-            }
-            for (const auto &[index, str] : filter_addresses) {
-                const auto &[it, res] = known_targets.emplace(index);
-                if (res) {
-                    root_addresses.emplace_back(str.c_str());
-                }
-            }
-            for (const auto &[index, str] : preprocessor_addresses) {
-                const auto &[it, res] = known_targets.emplace(index);
-                if (res) {
-                    root_addresses.emplace_back(str.c_str());
-                }
-            }
-            for (const auto &[index, str] : postprocessor_addresses) {
-                const auto &[it, res] = known_targets.emplace(index);
-                if (res) {
-                    root_addresses.emplace_back(str.c_str());
-                }
+            const auto used = rule_addresses | filter_addresses | preprocessor_addresses |
+                              postprocessor_addresses;
+            for (const auto index : used) {
+                root_addresses.emplace_back(address_table->name(index).data());
             }
         }
         return root_addresses;
@@ -151,13 +135,21 @@ struct ruleset {
     std::shared_ptr<const std::vector<scanner>> scanners;
     std::shared_ptr<const action_mapper> actions;
 
+    // Ids of the addresses used by the ruleset, a subset of those registered
+    // by the builder, used to resolve the addresses of the inputs; the
+    // addresses missing from it are ignored
+    std::shared_ptr<const ddwaf::address_table> address_table;
+
     // Rule modules
     std::array<rule_module, rule_module_count> rule_modules;
+    // Rules selected by each of the rule addresses
+    rule_selection::index rule_index;
 
-    std::unordered_map<target_index, std::string> rule_addresses;
-    std::unordered_map<target_index, std::string> filter_addresses;
-    std::unordered_map<target_index, std::string> preprocessor_addresses;
-    std::unordered_map<target_index, std::string> postprocessor_addresses;
+    // Addresses used by the rules, filters, preprocessors and postprocessors
+    std_address_bitset rule_addresses;
+    std_address_bitset filter_addresses;
+    std_address_bitset preprocessor_addresses;
+    std_address_bitset postprocessor_addresses;
 
     // The following two members are computed only when required; they are
     // provided to the caller of ddwaf_known_* and are only cached for the

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <random>
 
+#include "addresses.hpp"
 #include "condition/cmdi_detector.hpp"
 
 using namespace ddwaf;
@@ -23,7 +24,7 @@ extern "C" int LLVMFuzzerInitialize(const int * /*argc*/, char *** /*argv*/)
 
 template <typename... Args> std::vector<condition_parameter> gen_param_def(Args... addresses)
 {
-    return {{{{std::string{addresses}, get_target_index(addresses)}}}...};
+    return {{{{std::string{addresses}, fuzzer_addresses().register_address(addresses)}}}...};
 }
 
 // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -198,7 +199,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *bytes, size_t size)
         array.emplace_back(owned_object::make_string(arg, ddwaf::memory::get_default_resource()));
     }
 
-    object_store store;
+    const auto table = fuzzer_addresses().snapshot();
+    object_store store{table};
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};

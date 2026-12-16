@@ -19,7 +19,7 @@ TEST(TestObjectStore, InsertInvalidObject)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store store;
+    auto store = test::make_store();
     // An empty owned_object is not a map, so insert returns false and
     // the store is left untouched.
     store.insert_and_apply(owned_object{});
@@ -37,7 +37,7 @@ TEST(TestObjectStore, InsertStringObject)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store store;
+    auto store = test::make_store();
 
     // A string is not a map, so insert returns false and the store is
     // left untouched.
@@ -59,7 +59,7 @@ TEST(TestObjectStore, InsertAndGetObject)
     auto root = test::ddwaf_object_da::make_map();
     root.emplace("query", test::ddwaf_object_da::make_string("hello"));
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     EXPECT_FALSE(store.empty());
@@ -75,7 +75,7 @@ TEST(TestObjectStore, InsertAndGetSubcontextObject)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
     {
         defer cleanup{[&]() { ctx_store.clear_latest_batch(); }};
 
@@ -106,7 +106,7 @@ TEST(TestObjectStore, InsertMultipleUniqueObjects)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
 
     {
         ctx_store.insert_and_apply(object_builder_da::map({{"query", "hello"}}));
@@ -159,7 +159,7 @@ TEST(TestObjectStore, InsertMultipleUniqueObjectBatches)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store store;
+    auto store = test::make_store();
     {
         defer cleanup{[&]() { store.clear_latest_batch(); }};
 
@@ -213,7 +213,7 @@ TEST(TestObjectStore, InsertMultipleOverlappingObjects)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store store;
+    auto store = test::make_store();
     {
         defer cleanup{[&]() { store.clear_latest_batch(); }};
 
@@ -288,7 +288,7 @@ TEST(TestObjectStore, InsertSingleTargets)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
 
     ctx_store.insert_and_apply(query, "query", test::ddwaf_object_da::make_string("hello"));
 
@@ -326,7 +326,7 @@ TEST(TestObjectStore, InsertSingleTargetBatches)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
     {
         defer cleanup{[&]() { ctx_store.clear_latest_batch(); }};
 
@@ -366,7 +366,7 @@ TEST(TestObjectStore, DuplicatePersistentTarget)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
     {
         defer cleanup{[&]() { store.clear_latest_batch(); }};
 
@@ -408,7 +408,7 @@ TEST(TestObjectStore, DuplicateSubcontextTarget)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
 
     {
         defer cleanup{[&]() { store.clear_latest_batch(); }};
@@ -450,12 +450,12 @@ TEST(TestObjectStore, ReplaceSubcontextWithPersistent)
 {
     auto query = get_target_index("query");
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
 
     {
         defer cleanup{[&]() { ctx_store.clear_latest_batch(); }};
         {
-            object_store sctx_store;
+            auto sctx_store = test::make_store();
             EXPECT_TRUE(sctx_store.insert_and_apply(
                 query, "query", test::ddwaf_object_da::make_string("hello")));
 
@@ -493,7 +493,7 @@ TEST(TestObjectStore, ReplacePersistentWithSubcontextSameBatch)
 {
     auto query = get_target_index("query");
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
 
     {
         defer cleanup{[&]() { ctx_store.clear_latest_batch(); }};
@@ -511,7 +511,7 @@ TEST(TestObjectStore, ReplacePersistentWithSubcontextSameBatch)
         }
 
         {
-            object_store sctx_store;
+            auto sctx_store = test::make_store();
             EXPECT_TRUE(sctx_store.insert_and_apply(
                 query, "query", test::ddwaf_object_da::make_string("bye")));
 
@@ -536,7 +536,7 @@ TEST(TestObjectStore, ReplacePersistentWithSubcontextDifferentBatch)
 {
     auto query = get_target_index("query");
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
 
     {
         defer cleanup{[&]() { ctx_store.clear_latest_batch(); }};

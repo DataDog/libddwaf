@@ -18,6 +18,7 @@
 #include <variant>
 #include <vector>
 
+#include "address_bitset.hpp"
 #include "clock.hpp"
 #include "condition/base.hpp"
 #include "exclusion/common.hpp"
@@ -162,14 +163,14 @@ public:
     }
     [[nodiscard]] const std::vector<std::string> &get_actions() const { return actions_; }
 
-    void get_addresses(std::unordered_map<target_index, std::string> &addresses) const
+    void get_addresses(std_address_bitset &addresses) const
     {
         expr_->get_addresses(addresses);
 
         for (const auto &attr : attributes_) {
             if (std::holds_alternative<rule_attribute::input_target>(attr.value_or_target)) {
                 const auto &input = std::get<rule_attribute::input_target>(attr.value_or_target);
-                addresses.emplace(input.index, input.name);
+                addresses.set(input.index);
             }
         }
     }

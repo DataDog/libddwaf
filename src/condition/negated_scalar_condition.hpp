@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "address_bitset.hpp"
 #include "clock.hpp"
 #include "condition/base.hpp"
 #include "exclusion/common.hpp"
@@ -16,7 +17,6 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -47,9 +47,9 @@ public:
         const object_set_ref &objects_excluded, const matcher_mapper &dynamic_matchers,
         ddwaf::timer &deadline) const override;
 
-    void get_addresses(std::unordered_map<target_index, std::string> &addresses) const override
+    void get_addresses(std_address_bitset &addresses) const override
     {
-        addresses.emplace(target_.index, target_.name);
+        addresses.set(target_.index);
     }
 
     static constexpr auto arguments()

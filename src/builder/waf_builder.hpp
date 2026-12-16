@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "address_registry.hpp"
 #include "builder/ruleset_builder.hpp"
 #include "configuration/common/raw_configuration.hpp"
 #include "configuration/configuration_manager.hpp"
@@ -40,7 +41,7 @@ public:
     ddwaf::waf build()
     {
         auto [global_config, current_changes] = cfg_mgr_.consolidate();
-        auto ruleset = rbuilder_.build(global_config, current_changes);
+        auto ruleset = rbuilder_.build(global_config, current_changes, registry_);
         return waf{std::move(ruleset)};
     }
 
@@ -52,7 +53,10 @@ public:
     std::vector<std::string_view> get_config_paths() const { return cfg_mgr_.get_config_paths(); }
 
 protected:
-    configuration_manager cfg_mgr_;
+    // Ids of the addresses known to the parsers, for the lifetime of the
+    // builder; it must be declared before the configuration manager using it
+    address_registry registry_;
+    configuration_manager cfg_mgr_{registry_};
     ruleset_builder rbuilder_;
 };
 

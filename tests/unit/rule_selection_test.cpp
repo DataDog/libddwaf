@@ -1,0 +1,179 @@
+// Unless explicitly stated otherwise all files in this repository are
+// dual-licensed under the Apache-2.0 License or BSD-3-Clause License.
+//
+// This product includes software developed at Datadog (https://www.datadoghq.com/).
+// Copyright 2025 Datadog, Inc.
+
+#include <cstdint>
+#include <limits>
+#include <string>
+#include <vector>
+
+#include "module_category.hpp"
+#include "rule_selection.hpp"
+#include "ruleset.hpp"
+
+#include "common/gtest_utils.hpp"
+
+using namespace ddwaf;
+using namespace ddwaf::test;
+
+namespace {
+
+core_rule make_rule(const std::string &id, const std::vector<std::string> &targets,
+    const std::string &module = "waf", std::vector<rule_attribute> attributes = {},
+    core_rule::source_type source = core_rule::source_type::base)
+{
+    return core_rule{id, id, {{"type", "type"}, {"category", "category"}, {"module", module}},
+        make_exact_match_expression(targets, "value"), {}, std::move(attributes), source};
+}
+
+constexpr auto module_index(rule_module_category category)
+{
+    return static_cast<uint32_t>(category);
+}
+
+// Positions of the rules of the module selected by the targets
+std::vector<std::size_t> select(
+    const ruleset &rs, rule_module_category category, std::vector<std::string> targets)
+{
+    rule_selection selection{rs.rule_index};
+    for (const auto &target : targets) { selection.add(get_target_index(target)); }
+
+    const auto module = module_index(category);
+    const auto size = rs.rule_modules[module].get_rules().size();
+    const auto selected = selection.module_rules(module);
+
+    std::vector<std::size_t> positions;
+    for (const auto i : selected.range(0, size)) { positions.emplace_back(i); }
+    return positions;
+}
+
+using positions = std::vector<std::size_t>;
+
+TEST(TestRuleSelection, EmptyIndex)
+{
+    const rule_selection::index index;
+    rule_selection selection{index};
+    selection.add(get_target_index("server.request.query"));
+    EXPECT_TRUE(selection.empty());
+}
+
+TEST(TestRuleSelection, UnknownTarget)
+{
+    test::ruleset_builder rbuilder;
+    rbuilder.insert_base_rule(make_rule("id", {"server.request.query"}));
+    auto rs = rbuilder.build();
+
+    rule_selection selection{rs->rule_index};
+    EXPECT_TRUE(selection.empty());
+    selection.add(get_target_index("server.request.body"));
+    EXPECT_TRUE(selection.empty());
+    selection.add(get_target_index("server.request.query"));
+    EXPECT_FALSE(selection.empty());
+}
+
+TEST(TestRuleSelection, TargetBeyondIndex)
+{
+    test::ruleset_builder rbuilder;
+    rbuilder.insert_base_rule(make_rule("id", {"server.request.query"}));
+    auto rs = rbuilder.build();
+
+    // Ids larger than any rule address, e.g. of addresses registered after
+    // the ruleset was built, select no rules
+    rule_selection selection{rs->rule_index};
+    const auto query = get_target_index("server.request.query");
+    selection.add(query + 1);
+    selection.add(query + 1000);
+    selection.add(std::numeric_limits<target_index>::max());
+    EXPECT_TRUE(selection.empty());
+}
+
+TEST(TestRuleSelection, RulesAcrossModules)
+{
+    test::ruleset_builder rbuilder;
+    rbuilder.insert_base_rule(make_rule("waf", {"http.client_ip"}));
+    rbuilder.insert_base_rule(make_rule("rasp", {"server.io.fs.file", "http.client_ip"}, "rasp"));
+    rbuilder.insert_base_rule(make_rule("acl", {"http.client_ip"}, "network-acl"));
+    auto rs = rbuilder.build();
+
+    for (auto category : {rule_module_category::network_acl, rule_module_category::rasp,
+             rule_module_category::waf}) {
+        EXPECT_EQ(select(*rs, category, {"http.client_ip"}), positions{0});
+    }
+
+    EXPECT_EQ(select(*rs, rule_module_category::rasp, {"server.io.fs.file"}), positions{0});
+    EXPECT_EQ(select(*rs, rule_module_category::waf, {"server.io.fs.file"}), positions{});
+    EXPECT_EQ(select(*rs, rule_module_category::network_acl, {"server.io.fs.file"}), positions{});
+}
+
+TEST(TestRuleSelection, RulePositionsMatchModuleOrder)
+{
+    // The WAF module evaluates user rules before base rules
+    test::ruleset_builder rbuilder;
+    rbuilder.insert_base_rule(make_rule("base", {"server.request.query"}));
+    rbuilder.insert_user_rule(
+        make_rule("user", {"server.request.body"}, "waf", {}, core_rule::source_type::user));
+    auto rs = rbuilder.build();
+
+    const auto &waf = rs->rule_modules[module_index(rule_module_category::waf)];
+    ASSERT_EQ(waf.get_rules().size(), 2);
+    EXPECT_EQ(waf.get_rules()[0]->get_id(), "user");
+    EXPECT_EQ(waf.get_rules()[1]->get_id(), "base");
+
+    EXPECT_EQ(select(*rs, rule_module_category::waf, {"server.request.body"}), positions{0});
+    EXPECT_EQ(select(*rs, rule_module_category::waf, {"server.request.query"}), positions{1});
+}
+
+TEST(TestRuleSelection, MoreRulesThanWordBits)
+{
+    test::ruleset_builder rbuilder;
+    for (unsigned i = 0; i < 130; ++i) {
+        // Every rule references the common target, odd rules the odd target
+        std::vector<std::string> targets{"common"};
+        if (i % 2 == 1) {
+            targets.emplace_back("odd");
+        }
+        rbuilder.insert_base_rule(make_rule("id" + std::to_string(i), targets));
+    }
+    auto rs = rbuilder.build();
+
+    positions all(130);
+    for (std::size_t i = 0; i < all.size(); ++i) { all[i] = i; }
+    EXPECT_EQ(select(*rs, rule_module_category::waf, {"common"}), all);
+
+    // Rules are all equivalent, so their position within the module may not
+    // match their insertion order, but 65 of them reference the odd target
+    const auto &waf = rs->rule_modules[module_index(rule_module_category::waf)];
+    const auto odd = select(*rs, rule_module_category::waf, {"odd"});
+    EXPECT_EQ(odd.size(), 65);
+    for (auto i : odd) {
+        const auto id = std::stoul(std::string{waf.get_rules()[i]->get_id().substr(2)});
+        EXPECT_EQ(id % 2, 1) << i;
+    }
+}
+
+TEST(TestRuleSelection, AttributeTargets)
+{
+    std::vector<rule_attribute> attributes;
+    attributes.emplace_back(
+        rule_attribute{.value_or_target = rule_attribute::input_target{.name = "usr.id",
+                           .index = get_target_index("usr.id"),
+                           .key_path = {}},
+            .key = "attr"});
+
+    test::ruleset_builder rbuilder;
+    rbuilder.insert_base_rule(
+        make_rule("id", {"server.request.query"}, "waf", std::move(attributes)));
+    auto rs = rbuilder.build();
+
+    // The index covers the same targets as the ruleset's rule addresses
+    EXPECT_EQ(test::count(rs->rule_addresses), 2);
+    const auto table = test::global_address_table();
+    for (const auto target : rs->rule_addresses) {
+        const std::string name{table->name(target)};
+        EXPECT_EQ(select(*rs, rule_module_category::waf, {name}), positions{0}) << name;
+    }
+}
+
+} // namespace

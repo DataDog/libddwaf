@@ -52,7 +52,7 @@ void match_path_and_input(const std::vector<std::pair<std::string, ssrf_sample>>
         auto root = object_builder_da::map({{"server.io.net.url", path},
             {"server.request.query", yaml_to_object<owned_object>(sample.yaml)}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -605,7 +605,7 @@ TEST(TestSSRFDetectorTransformers, NoMatchWithoutTransformer)
     auto root = object_builder_da::map({{"server.io.net.url", ssrf_url},
         {"server.request.query", ".evil.com%2Fpath%2Fto%2Fstuffs%3F"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -621,7 +621,7 @@ TEST(TestSSRFDetectorTransformers, MatchWithTransformer)
     auto root = object_builder_da::map({{"server.io.net.url", ssrf_url},
         {"server.request.query", ".evil.com%2Fpath%2Fto%2Fstuffs%3F"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -647,7 +647,7 @@ TEST(TestSSRFDetectorTransformers, MatchWithMultipleTransformers)
     auto root = object_builder_da::map({{"server.io.net.url", ssrf_url},
         {"server.request.query", "LmV2aWwuY29tJTJGcGF0aCUyRnRvJTJGc3R1ZmZzJTNG"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -667,7 +667,7 @@ TEST(TestSSRFDetectorTransformers, MatchWithUnappliedTransformer)
     auto root = object_builder_da::map(
         {{"server.io.net.url", ssrf_url}, {"server.request.query", ssrf_payload}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -687,7 +687,7 @@ TEST(TestSSRFDetectorTransformers, MatchWithTransformerWithinContainer)
         {"server.request.query", object_builder_da::map({{"harmless", "nothing+to+see+here"},
                                      {"path", ".evil.com%2Fpath%2Fto%2Fstuffs%3F"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -714,7 +714,7 @@ TEST(TestSSRFDetectorTransformers, ResourceNotTransformed)
         {{"server.io.net.url", "https://internal-website%2Eevil%2Ecom/path/to/stuffs?bla=42"},
             {"server.request.query", ssrf_payload}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -736,7 +736,7 @@ TEST(TestSSRFDetectorTransformers, TimeoutWithNonMatchingParams)
         array.emplace_back("no-injection-here-" + std::to_string(i));
     }
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{0s};

@@ -11,9 +11,9 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 
+#include "address_bitset.hpp"
 #include "clock.hpp"
 #include "exclusion/common.hpp"
 #include "expression.hpp"
@@ -49,10 +49,7 @@ public:
 
     std::string_view get_id() const { return id_; }
 
-    void get_addresses(std::unordered_map<target_index, std::string> &addresses) const
-    {
-        expr_->get_addresses(addresses);
-    }
+    void get_addresses(std_address_bitset &addresses) const { expr_->get_addresses(addresses); }
 
     std::string_view get_action() const { return action_; }
 

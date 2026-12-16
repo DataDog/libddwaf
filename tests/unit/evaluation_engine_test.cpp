@@ -1345,7 +1345,7 @@ TEST(TestEvaluationEngine, InputFilterExclude)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
 
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
@@ -1381,7 +1381,7 @@ TEST(TestEvaluationEngine, InputFilterExcludeSubcontext)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
 
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
@@ -1437,7 +1437,7 @@ TEST(TestEvaluationEngine, InputFilterExcludeRule)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(
@@ -1480,7 +1480,7 @@ TEST(TestEvaluationEngine, InputFilterExcludeRuleSubcontext)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(
@@ -1518,7 +1518,7 @@ TEST(TestEvaluationEngine, InputFilterMonitorRuleSubcontext)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(rule_filter{"1", std::make_shared<expression>(),
@@ -1555,8 +1555,8 @@ TEST(TestEvaluationEngine, InputFilterExcluderRuleSubcontextAndPersistent)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
-    obj_filter->insert(get_target_index("usr.id"), "usr.id");
+    obj_filter->insert(get_target_index("http.client_ip"));
+    obj_filter->insert(get_target_index("usr.id"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(
@@ -1599,8 +1599,8 @@ TEST(TestEvaluationEngine, InputFilterMonitorRuleSubcontextAndPersistent)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
-    obj_filter->insert(get_target_index("usr.id"), "usr.id");
+    obj_filter->insert(get_target_index("http.client_ip"));
+    obj_filter->insert(get_target_index("usr.id"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(rule_filter{"1", std::make_shared<expression>(),
@@ -1654,7 +1654,7 @@ TEST(TestEvaluationEngine, InputFilterWithCondition)
         builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+        obj_filter->insert(get_target_index("http.client_ip"));
 
         std::set<const core_rule *> eval_filters{rule};
         rbuilder.insert_filter(
@@ -1738,7 +1738,7 @@ TEST(TestEvaluationEngine, InputFilterWithSubcontextCondition)
         builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+        obj_filter->insert(get_target_index("http.client_ip"));
 
         std::set<const core_rule *> eval_filters{rule};
         rbuilder.insert_filter(
@@ -1804,8 +1804,8 @@ TEST(TestEvaluationEngine, InputFilterMultipleRules)
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
-        obj_filter->insert(get_target_index("usr.id"), "usr.id");
+        obj_filter->insert(get_target_index("http.client_ip"));
+        obj_filter->insert(get_target_index("usr.id"));
 
         rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
             std::set<const core_rule *>{rules[0], rules[1]}, std::move(obj_filter)});
@@ -1905,7 +1905,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFilters)
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+        obj_filter->insert(get_target_index("http.client_ip"));
 
         rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
             std::set<const core_rule *>{rules[0]}, std::move(obj_filter)});
@@ -1913,7 +1913,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFilters)
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("usr.id"), "usr.id");
+        obj_filter->insert(get_target_index("usr.id"));
 
         rbuilder.insert_filter(input_filter{"2", std::make_shared<expression>(),
             std::set<const core_rule *>{rules[1]}, std::move(obj_filter)});
@@ -2033,8 +2033,8 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
-        obj_filter->insert(get_target_index("server.request.headers"), "server.request.headers");
+        obj_filter->insert(get_target_index("http.client_ip"));
+        obj_filter->insert(get_target_index("server.request.headers"));
 
         std::set<const core_rule *> eval_filters{ip_rule, cookie_rule};
         rbuilder.insert_filter(input_filter{
@@ -2043,8 +2043,8 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("usr.id"), "usr.id");
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+        obj_filter->insert(get_target_index("usr.id"));
+        obj_filter->insert(get_target_index("http.client_ip"));
 
         std::set<const core_rule *> eval_filters{usr_rule, ip_rule};
         rbuilder.insert_filter(input_filter{
@@ -2053,8 +2053,8 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("usr.id"), "usr.id");
-        obj_filter->insert(get_target_index("server.request.headers"), "server.request.headers");
+        obj_filter->insert(get_target_index("usr.id"));
+        obj_filter->insert(get_target_index("server.request.headers"));
 
         std::set<const core_rule *> eval_filters{usr_rule, cookie_rule};
         rbuilder.insert_filter(input_filter{
@@ -2186,6 +2186,179 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
         std::vector<rule_result> results;
         ctx.eval_rules(objects_to_exclude, results, deadline);
         EXPECT_EQ(results.size(), 0);
+    }
+}
+
+std::unordered_map<std::string, std::string> make_tags(
+    const std::string &type, const std::string &module = "waf")
+{
+    return {{"type", type}, {"category", "category"}, {"module", module}};
+}
+
+TEST(TestEvaluationEngine, RuleSkippedByCollectionMatchIsNotEvaluatedLater)
+{
+    test::ruleset_builder rbuilder;
+
+    // Both rules belong to the same blocking collection, the user rule is
+    // evaluated first.
+    auto *user_rule = rbuilder.insert_user_rule(core_rule{"user", "user", make_tags("type"),
+        make_exact_match_expression({"usr.id"}, "admin"), std::vector<std::string>{"block"},
+        std::vector<rule_attribute>{}, core_rule::source_type::user,
+        core_rule::verdict_type::block});
+    rbuilder.insert_base_rule(core_rule{"base", "base", make_tags("type"),
+        make_exact_match_expression({"usr.login"}, "admin"), std::vector<std::string>{"block"},
+        std::vector<rule_attribute>{}, core_rule::source_type::base,
+        core_rule::verdict_type::block});
+    rbuilder.insert_base_rule(core_rule{"other", "other", make_tags("other"),
+        make_exact_match_expression({"server.request.query"}, "admin")});
+
+    // The verdict of the user rule is downgraded to monitor, so the collection
+    // can still produce a blocking match.
+    exclusion_policy policy;
+    policy.add_rule_exclusion(user_rule, filter_mode::monitor, {});
+
+    ddwaf::timer deadline{2s};
+    context ctx{rbuilder.build()};
+
+    {
+        auto root = object_builder_da::map({{"usr.id", "admin"}, {"usr.login", "admin"}});
+        ctx.insert_and_apply(std::move(root));
+
+        std::vector<rule_result> results;
+        ctx.eval_rules(policy, results, deadline);
+        ASSERT_EQ(results.size(), 1);
+        ASSERT_TRUE(results[0].event.has_value());
+        EXPECT_STRV(results[0].event->rule.id, "user");
+        EXPECT_STRV(results[0].action_override, "monitor");
+    }
+
+    {
+        // The collection stopped at the first match, the base rule isn't
+        // evaluated later as none of its targets has been registered again.
+        auto root = object_builder_da::map({{"server.request.query", "value"}});
+        ctx.insert_and_apply(std::move(root));
+
+        std::vector<rule_result> results;
+        ctx.eval_rules(policy, results, deadline);
+        EXPECT_EQ(results.size(), 0);
+    }
+
+    {
+        // Until one of its targets is registered again
+        auto root = object_builder_da::map({{"usr.login", "admin"}});
+        ctx.insert_and_apply(std::move(root));
+
+        std::vector<rule_result> results;
+        ctx.eval_rules(policy, results, deadline);
+        ASSERT_EQ(results.size(), 1);
+        ASSERT_TRUE(results[0].event.has_value());
+        EXPECT_STRV(results[0].event->rule.id, "base");
+        EXPECT_STRV(results[0].action_override, "");
+    }
+}
+
+TEST(TestEvaluationEngine, RuleInterruptedByTimeoutIsNotEvaluatedLater)
+{
+    test::ruleset_builder rbuilder;
+    rbuilder.insert_base_rule(core_rule{
+        "id", "id", make_tags("type1"), make_exact_match_expression({"usr.id"}, "admin")});
+    rbuilder.insert_base_rule(core_rule{"other", "other", make_tags("type2"),
+        make_exact_match_expression({"server.request.query"}, "admin")});
+
+    context ctx{rbuilder.build()};
+
+    {
+        auto root = object_builder_da::map({{"usr.id", "admin"}});
+        ctx.insert_and_apply(std::move(root));
+
+        ddwaf::timer deadline{0s};
+        std::vector<rule_result> results;
+        EXPECT_THROW(ctx.eval_rules({}, results, deadline), ddwaf::timeout_exception);
+    }
+
+    {
+        // The rule interrupted by the timeout isn't evaluated later
+        auto root = object_builder_da::map({{"server.request.query", "other_value"}});
+        ctx.insert_and_apply(std::move(root));
+
+        ddwaf::timer deadline{2s};
+        std::vector<rule_result> results;
+        ctx.eval_rules({}, results, deadline);
+        EXPECT_EQ(results.size(), 0);
+    }
+
+    {
+        // Until one of its targets is registered again
+        auto root = object_builder_da::map({{"usr.id", "admin"}});
+        ctx.insert_and_apply(std::move(root));
+
+        ddwaf::timer deadline{2s};
+        std::vector<rule_result> results;
+        ctx.eval_rules({}, results, deadline);
+        ASSERT_EQ(results.size(), 1);
+        ASSERT_TRUE(results[0].event.has_value());
+        EXPECT_STRV(results[0].event->rule.id, "id");
+    }
+}
+
+TEST(TestEvaluationEngine, RulesSkippedByBlockingModuleAreNotEvaluatedLater)
+{
+    test::ruleset_builder rbuilder;
+    rbuilder.insert_base_rule(core_rule{"acl", "acl", make_tags("type", "network-acl"),
+        make_exact_match_expression({"http.client_ip"}, "192.168.0.1"),
+        std::vector<std::string>{"block"}, std::vector<rule_attribute>{},
+        core_rule::source_type::base, core_rule::verdict_type::block});
+    rbuilder.insert_base_rule(core_rule{
+        "waf", "waf", make_tags("type"), make_exact_match_expression({"usr.id"}, "admin")});
+    rbuilder.insert_base_rule(core_rule{"other", "other", make_tags("other"),
+        make_exact_match_expression({"server.request.query"}, "admin")});
+
+    ddwaf::timer deadline{2s};
+    context ctx{rbuilder.build()};
+
+    {
+        auto root =
+            object_builder_da::map({{"http.client_ip", "192.168.0.1"}, {"usr.id", "admin"}});
+        ctx.insert_and_apply(std::move(root));
+
+        std::vector<rule_result> results;
+        ctx.eval_rules({}, results, deadline);
+        ASSERT_EQ(results.size(), 1);
+        ASSERT_TRUE(results[0].event.has_value());
+        EXPECT_STRV(results[0].event->rule.id, "acl");
+    }
+
+    {
+        // A subcontext doesn't inherit the rules skipped by the context
+        auto sctx = ctx.create_subcontext();
+        auto root = object_builder_da::map({{"server.request.query", "value"}});
+        sctx.insert_and_apply(std::move(root));
+
+        std::vector<rule_result> results;
+        sctx.eval_rules({}, results, deadline);
+        EXPECT_EQ(results.size(), 0);
+    }
+
+    {
+        // Nor does the context evaluate them later
+        auto root = object_builder_da::map({{"server.request.query", "value"}});
+        ctx.insert_and_apply(std::move(root));
+
+        std::vector<rule_result> results;
+        ctx.eval_rules({}, results, deadline);
+        EXPECT_EQ(results.size(), 0);
+    }
+
+    {
+        // Until one of their targets is registered again
+        auto root = object_builder_da::map({{"usr.id", "admin"}});
+        ctx.insert_and_apply(std::move(root));
+
+        std::vector<rule_result> results;
+        ctx.eval_rules({}, results, deadline);
+        ASSERT_EQ(results.size(), 1);
+        ASSERT_TRUE(results[0].event.has_value());
+        EXPECT_STRV(results[0].event->rule.id, "waf");
     }
 }
 

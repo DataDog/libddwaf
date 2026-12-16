@@ -24,7 +24,7 @@ TEST(TestScannerParser, ParseKeyOnlyScanner)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -72,7 +72,7 @@ TEST(TestScannerParser, ParseValueOnlyScanner)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -120,7 +120,7 @@ TEST(TestScannerParser, ParseKeyValueScanner)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -168,7 +168,7 @@ TEST(TestScannerParser, ParseNoID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -229,7 +229,7 @@ TEST(TestScannerParser, ParseNoTags)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -290,7 +290,7 @@ TEST(TestScannerParser, ParseNoKeyValue)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -351,7 +351,7 @@ TEST(TestScannerParser, ParseDuplicate)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -394,7 +394,7 @@ TEST(TestScannerParser, ParseKeyNoOperator)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -455,7 +455,7 @@ TEST(TestScannerParser, ParseKeyNoParameters)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -516,7 +516,7 @@ TEST(TestScannerParser, ParseValueNoOperator)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -577,7 +577,7 @@ TEST(TestScannerParser, ParseValueNoParameters)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -638,7 +638,7 @@ TEST(TestScannerParser, ParseUnknownMatcher)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -702,7 +702,7 @@ TEST(TestScannerParser, ParseRuleDataID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -763,7 +763,7 @@ TEST(TestScannerParser, IncompatibleMinVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -821,7 +821,7 @@ TEST(TestScannerParser, IncompatibleMaxVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 
@@ -879,7 +879,7 @@ TEST(TestScannerParser, CompatibleVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_scanners(scanners_array, collector, section);
 

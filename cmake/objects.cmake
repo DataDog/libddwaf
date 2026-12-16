@@ -5,7 +5,10 @@ set(LIBDDWAF_SOURCE
     ${libddwaf_SOURCE_DIR}/src/context_allocator.cpp
     ${libddwaf_SOURCE_DIR}/src/serializer.cpp
     ${libddwaf_SOURCE_DIR}/src/object_store.cpp
+    ${libddwaf_SOURCE_DIR}/src/address_registry.cpp
+    ${libddwaf_SOURCE_DIR}/src/address_table.cpp
     ${libddwaf_SOURCE_DIR}/src/module.cpp
+    ${libddwaf_SOURCE_DIR}/src/rule_selection.cpp
     ${libddwaf_SOURCE_DIR}/src/expression.cpp
     ${libddwaf_SOURCE_DIR}/src/ruleset_info.cpp
     ${libddwaf_SOURCE_DIR}/src/ip_utils.cpp

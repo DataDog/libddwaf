@@ -4,13 +4,13 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2021 Datadog, Inc.
 
-#include <cstddef>
 #include <module.hpp>
 #include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "bitset.hpp"
 #include "clock.hpp"
 #include "exception.hpp"
 #include "exclusion/common.hpp"
@@ -90,18 +90,24 @@ ddwaf::timer &rule_module::get_deadline(ddwaf::timer &deadline) const
 }
 
 verdict_type rule_module::eval_with_collections(std::vector<rule_result> &results,
-    object_store &store, cache_type &cache, const exclusion_policy &exclusion,
-    const matcher_mapper &dynamic_matchers, ddwaf::timer &deadline) const
+    object_store &store, cache_type &cache, bitset_view selected_rules,
+    const exclusion_policy &exclusion, const matcher_mapper &dynamic_matchers,
+    ddwaf::timer &deadline) const
 {
     verdict_type final_verdict = verdict_type::none;
     for (const auto &collection : collections_) {
-        DDWAF_DEBUG("Evaluating collection: {}", collection.name);
+        const auto positions = selected_rules.range(collection.begin, collection.end);
+        if (positions.empty()) {
+            continue;
+        }
+
         auto &collection_cache = cache.collections[collection.name];
         if (collection_cache.type >= collection.type) {
             continue;
         }
 
-        for (std::size_t i = collection.begin; i < collection.end; ++i) {
+        DDWAF_DEBUG("Evaluating collection: {}", collection.name);
+        for (const auto i : positions) {
             const auto &rule = *rules_[i];
             auto [verdict, outcome] =
                 eval_rule(rule, store, cache.rules[i], exclusion, dynamic_matchers, deadline);
@@ -124,14 +130,14 @@ verdict_type rule_module::eval_with_collections(std::vector<rule_result> &result
 }
 
 verdict_type rule_module::eval(std::vector<rule_result> &results, object_store &store,
-    cache_type &cache, const exclusion_policy &exclusion, const matcher_mapper &dynamic_matchers,
-    ddwaf::timer &deadline) const
+    cache_type &cache, bitset_view selected_rules, const exclusion_policy &exclusion,
+    const matcher_mapper &dynamic_matchers, ddwaf::timer &deadline) const
 {
     auto &apt_deadline = get_deadline(deadline);
 
     if (collections_.empty()) {
         auto final_verdict = verdict_type::none;
-        for (std::size_t i = 0; i < rules_.size(); ++i) {
+        for (const auto i : selected_rules.range(0, rules_.size())) {
             const auto &rule = *rules_[i];
             auto &rule_cache = cache.rules[i];
 
@@ -149,6 +155,7 @@ verdict_type rule_module::eval(std::vector<rule_result> &results, object_store &
         return final_verdict;
     }
 
-    return eval_with_collections(results, store, cache, exclusion, dynamic_matchers, apt_deadline);
+    return eval_with_collections(
+        results, store, cache, selected_rules, exclusion, dynamic_matchers, apt_deadline);
 }
 } // namespace ddwaf

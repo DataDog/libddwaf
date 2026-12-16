@@ -22,7 +22,7 @@ TEST(TestAttributeCollector, InsertNoCopy)
     attribute_collector collector;
     EXPECT_TRUE(collector.insert("address", std::move(input)));
 
-    object_store store;
+    auto store = test::make_store();
     collector.collect_pending(store);
     auto attributes = collector.get_available_attributes_and_reset();
 
@@ -44,7 +44,7 @@ TEST(TestAttributeCollector, InsertDuplicate)
     EXPECT_TRUE(collector.insert("address", input.clone(memory::get_default_resource())));
     EXPECT_FALSE(collector.insert("address", std::move(input)));
 
-    object_store store;
+    auto store = test::make_store();
     collector.collect_pending(store);
     auto attributes = collector.get_available_attributes_and_reset();
 
@@ -62,11 +62,12 @@ TEST(TestAttributeCollector, CollectAvailableScalar)
     std::string_view expected = "value";
     auto input = object_builder_da::map({{"input_address", expected}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, {}, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -84,13 +85,13 @@ TEST(TestAttributeCollector, CollectAvailableKeyPathScalar)
     auto input = object_builder_da::map({{"input_address",
         object_builder_da::map({{"first", object_builder_da::map({{"second", expected}})}})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
     std::vector<std::variant<std::string, int64_t>> key_path{"first", "second"};
-    EXPECT_TRUE(
-        collector.collect(store, get_target_index("input_address"), key_path, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, key_path, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -109,13 +110,13 @@ TEST(TestAttributeCollector, CollectAvailableKeyPathSingleValueArray)
         object_builder_da::map({{"first",
             object_builder_da::map({{"second", object_builder_da::array({expected})}})}})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
     std::vector<std::variant<std::string, int64_t>> key_path{"first", "second"};
-    EXPECT_TRUE(
-        collector.collect(store, get_target_index("input_address"), key_path, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, key_path, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -135,13 +136,13 @@ TEST(TestAttributeCollector, CollectAvailableKeyPathMultiValueArray)
             {{"first", object_builder_da::map({{"second",
                            object_builder_da::array({expected, "value1", "value2"})}})}})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
     std::vector<std::variant<std::string, int64_t>> key_path{"first", "second"};
-    EXPECT_TRUE(
-        collector.collect(store, get_target_index("input_address"), key_path, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, key_path, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -161,13 +162,13 @@ TEST(TestAttributeCollector, CollectAvailableKeyPathWithinArrayPositiveIndex)
             {{"first", object_builder_da::map({{"second",
                            object_builder_da::array({"value0", expected, "value2"})}})}})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
     std::vector<std::variant<std::string, int64_t>> key_path{"first", "second", 1};
-    EXPECT_TRUE(
-        collector.collect(store, get_target_index("input_address"), key_path, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, key_path, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -187,13 +188,13 @@ TEST(TestAttributeCollector, CollectAvailableKeyPathWithinArrayNegativeIndex)
             {{"first", object_builder_da::map({{"second",
                            object_builder_da::array({"value0", expected, "value2"})}})}})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
     std::vector<std::variant<std::string, int64_t>> key_path{"first", "second", -2};
-    EXPECT_TRUE(
-        collector.collect(store, get_target_index("input_address"), key_path, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, key_path, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -211,13 +212,13 @@ TEST(TestAttributeCollector, CollectUnavailableKeyPath)
         object_builder_da::map({{"first", object_builder_da::map({{"second",
                                               object_builder_da::map({{"third", "value"}})}})}})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
     std::vector<std::variant<std::string, int64_t>> key_path{"first", "second"};
-    EXPECT_FALSE(
-        collector.collect(store, get_target_index("input_address"), key_path, "output_address"));
+    EXPECT_FALSE(collector.collect(store, input_address, key_path, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -230,12 +231,12 @@ TEST(TestAttributeCollector, CollectPendingKeyPathScalar)
     std::string_view expected = "value";
     auto input = object_builder_da::map({{"input_address",
         object_builder_da::map({{"first", object_builder_da::map({{"second", expected}})}})}});
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
 
     attribute_collector collector;
     std::vector<std::variant<std::string, int64_t>> key_path{"first", "second"};
-    EXPECT_TRUE(
-        collector.collect(store, get_target_index("input_address"), key_path, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, key_path, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
     EXPECT_EQ(attributes.size(), 0);
     EXPECT_TRUE(collector.has_pending_attributes());
@@ -258,13 +259,13 @@ TEST(TestAttributeCollector, CollectAvailableKeyPathInvalidValue)
         {{"input_address", object_builder_da::map({{"first",
                                object_builder_da::map({{"second", object_builder_da::map()}})}})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
     std::vector<std::variant<std::string, int64_t>> key_path{"first", "second"};
-    EXPECT_FALSE(
-        collector.collect(store, get_target_index("input_address"), key_path, "output_address"));
+    EXPECT_FALSE(collector.collect(store, input_address, key_path, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -277,12 +278,13 @@ TEST(TestAttributeCollector, CollectDuplicateScalar)
     std::string_view expected = "value";
     auto input = object_builder_da::map({{"input_address", expected}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
-    EXPECT_FALSE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, {}, "output_address"));
+    EXPECT_FALSE(collector.collect(store, input_address, {}, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -299,11 +301,12 @@ TEST(TestAttributeCollector, CollectAvailableScalarFromSingleValueArray)
     std::string_view expected = "value";
     auto input = object_builder_da::map({{"input_address", object_builder_da::array({expected})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, {}, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -321,11 +324,12 @@ TEST(TestAttributeCollector, CollectAvailableScalarFromMultiValueArray)
     auto input = object_builder_da::map(
         {{"input_address", object_builder_da::array({expected, "value1", "value2"})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, {}, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -342,11 +346,12 @@ TEST(TestAttributeCollector, CollectInvalidObjectFromArray)
     auto input = object_builder_da::map(
         {{"input_address", object_builder_da::array({object_builder_da::map()})}});
 
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     store.insert_and_apply(std::move(input));
 
     attribute_collector collector;
-    EXPECT_FALSE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_FALSE(collector.collect(store, input_address, {}, "output_address"));
     auto attributes = collector.get_available_attributes_and_reset();
 
     EXPECT_FALSE(collector.has_pending_attributes());
@@ -356,11 +361,12 @@ TEST(TestAttributeCollector, CollectInvalidObjectFromArray)
 
 TEST(TestAttributeCollector, CollectUnavailableScalar)
 {
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     attribute_collector collector;
 
     // The attribute should be in the pending queue
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, {}, "output_address"));
     EXPECT_TRUE(collector.has_pending_attributes());
 
     collector.collect_pending(store);
@@ -391,11 +397,12 @@ TEST(TestAttributeCollector, CollectUnavailableScalar)
 
 TEST(TestAttributeCollector, CollectUnavailableScalarFromSingleValueArray)
 {
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     attribute_collector collector;
 
     // The attribute should be in the pending queue
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, {}, "output_address"));
     EXPECT_TRUE(collector.has_pending_attributes());
 
     collector.collect_pending(store);
@@ -426,11 +433,12 @@ TEST(TestAttributeCollector, CollectUnavailableScalarFromSingleValueArray)
 
 TEST(TestAttributeCollector, CollectUnavailableScalarFromMultiValueArray)
 {
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     attribute_collector collector;
 
     // The attribute should be in the pending queue
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, {}, "output_address"));
     EXPECT_TRUE(collector.has_pending_attributes());
 
     collector.collect_pending(store);
@@ -462,12 +470,13 @@ TEST(TestAttributeCollector, CollectUnavailableScalarFromMultiValueArray)
 
 TEST(TestAttributeCollector, CollectUnavailableKeyPathFromWithinArrayPositiveIndex)
 {
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     attribute_collector collector;
 
     // The attribute should be in the pending queue
     std::vector<std::variant<std::string, int64_t>> kp{0};
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), kp, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, kp, "output_address"));
     EXPECT_TRUE(collector.has_pending_attributes());
 
     collector.collect_pending(store);
@@ -499,12 +508,13 @@ TEST(TestAttributeCollector, CollectUnavailableKeyPathFromWithinArrayPositiveInd
 
 TEST(TestAttributeCollector, CollectUnavailableKeyPathFromWithinArrayNegativeIndex)
 {
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     attribute_collector collector;
 
     // The attribute should be in the pending queue
     std::vector<std::variant<std::string, int64_t>> kp{-3};
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), kp, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, kp, "output_address"));
     EXPECT_TRUE(collector.has_pending_attributes());
 
     collector.collect_pending(store);
@@ -536,11 +546,12 @@ TEST(TestAttributeCollector, CollectUnavailableKeyPathFromWithinArrayNegativeInd
 
 TEST(TestAttributeCollector, CollectUnavailableInvalidObject)
 {
-    object_store store;
+    auto input_address = get_target_index("input_address");
+    auto store = test::make_store();
     attribute_collector collector;
 
     // The attribute should be in the pending queue
-    EXPECT_TRUE(collector.collect(store, get_target_index("input_address"), {}, "output_address"));
+    EXPECT_TRUE(collector.collect(store, input_address, {}, "output_address"));
     EXPECT_TRUE(collector.has_pending_attributes());
 
     collector.collect_pending(store);
@@ -563,13 +574,15 @@ TEST(TestAttributeCollector, CollectUnavailableInvalidObject)
 
 TEST(TestAttributeCollector, CollectMultipleUnavailableScalars)
 {
-    object_store store;
+    auto input_address_0 = get_target_index("input_address_0");
+    auto input_address_1 = get_target_index("input_address_1");
+    auto input_address_2 = get_target_index("input_address_2");
+    auto store = test::make_store();
     attribute_collector collector;
 
     {
         // The attribute should be in the pending queue
-        EXPECT_TRUE(
-            collector.collect(store, get_target_index("input_address_0"), {}, "output_address_0"));
+        EXPECT_TRUE(collector.collect(store, input_address_0, {}, "output_address_0"));
         EXPECT_TRUE(collector.has_pending_attributes());
 
         // Nothing to be collected
@@ -582,8 +595,7 @@ TEST(TestAttributeCollector, CollectMultipleUnavailableScalars)
 
     {
         // The attribute should be in the pending queue
-        EXPECT_TRUE(
-            collector.collect(store, get_target_index("input_address_1"), {}, "output_address_1"));
+        EXPECT_TRUE(collector.collect(store, input_address_1, {}, "output_address_1"));
         EXPECT_TRUE(collector.has_pending_attributes());
 
         // Nothing to be collected
@@ -602,8 +614,7 @@ TEST(TestAttributeCollector, CollectMultipleUnavailableScalars)
 
         store.insert_and_apply(std::move(input));
 
-        EXPECT_TRUE(
-            collector.collect(store, get_target_index("input_address_2"), {}, "output_address_2"));
+        EXPECT_TRUE(collector.collect(store, input_address_2, {}, "output_address_2"));
 
         collector.collect_pending(store);
         EXPECT_TRUE(collector.has_pending_attributes());

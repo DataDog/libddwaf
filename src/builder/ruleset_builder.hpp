@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "action_mapper.hpp"
+#include "address_registry.hpp"
 #include "configuration/common/configuration.hpp"
 #include "exclusion/input_filter.hpp"
 #include "exclusion/rule_filter.hpp"
@@ -32,8 +33,8 @@ public:
     ruleset_builder &operator=(ruleset_builder &&) = delete;
     ruleset_builder &operator=(const ruleset_builder &) = delete;
 
-    std::shared_ptr<ruleset> build(
-        const configuration_spec &global_config, change_set current_changes);
+    std::shared_ptr<ruleset> build(const configuration_spec &global_config,
+        change_set current_changes, const address_registry &registry);
 
 protected:
     // These contain the specification of each main component obtained directly
