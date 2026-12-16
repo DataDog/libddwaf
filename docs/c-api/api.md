@@ -1170,7 +1170,7 @@ By default, exit() destroys the library's static objects (regular expressions, l
 
 The objects are still leaked if the library is later unloaded (dlclose); call ddwaf_run_destructors before unloading it to reclaim them.
 
-> **Note:** This function is thread-safe and can be called at any time, e.g. right after loading the library.
+> **Note:** This function is thread-safe. Call it before the process starts exiting or the library starts unloading, e.g. right after loading the library: once teardown has begun, destructors already running, or about to run, may still complete after it returns.
 
 > **Note:** Only effective on Linux, and on Windows with the static library (`ddwaf_static.lib`). Elsewhere, this function does nothing; `ddwaf.dll` doesn't need it, as Windows terminates the other threads before destroying a DLL's static objects at exit.
 

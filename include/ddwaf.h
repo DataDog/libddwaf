@@ -1311,8 +1311,10 @@ bool ddwaf_set_log_cb(ddwaf_log_cb cb, DDWAF_LOG_LEVEL min_level);
  * Reverse registration order within the library is preserved, but ordering
  * relative to application callbacks may change even if neither API is called.
  *
- * @note This function is thread-safe and can be called at any time, e.g. right
- *       after loading the library.
+ * @note This function is thread-safe. Call it before the process starts
+ *       exiting or the library starts unloading, e.g. right after loading the
+ *       library: once teardown has begun, destructors already running, or
+ *       about to run, may still complete after it returns.
  * @note Only effective on Linux, and on Windows with the static library
  *       (ddwaf_static.lib). Elsewhere, this function does nothing; ddwaf.dll
  *       doesn't need it, as Windows terminates the other threads before

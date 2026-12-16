@@ -39,8 +39,8 @@ if(LINUX)
         # src/compat/aligned_alloc.c; see there.
         -Wl,--wrap=aligned_alloc
         # Every destructor registration in the DSO, including the bundled C++
-        # runtime's, goes through src/destructor_gate.c; see there.
-        -Wl,--wrap=__cxa_atexit
+        # runtime's, goes through src/destructor_gate.c; see objects.cmake.
+        ${LIBDDWAF_GATE_LINK_OPTIONS}
         ${LIBDDWAF_PRIVATE_LIBRARIES}
         -static-libstdc++)
 

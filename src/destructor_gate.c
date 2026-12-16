@@ -4,7 +4,6 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2026 Datadog, Inc.
 
-#include "destructor_gate.h"
 #include "ddwaf.h"
 
 // The destructors of the library's static objects are registered at runtime,
@@ -16,11 +15,11 @@
 // The gate intercepts these registrations, by renaming the library's
 // references to the registration function:
 //
-// - On Linux, references to __cxa_atexit become __wrap___cxa_atexit, and
-//   __real___cxa_atexit becomes __cxa_atexit (the linker's --wrap convention).
-//   libddwaf.so is linked with -Wl,--wrap=__cxa_atexit; for libddwaf.a, the
-//   build applies the same renaming to the library's objects with objcopy.
-//   This covers the bundled C++ runtime too.
+// - On Linux, references to __cxa_atexit go to ddwaf_gate_cxa_atexit, and
+//   __real___cxa_atexit is the real __cxa_atexit. libddwaf.so is linked with
+//   -Wl,--wrap=__cxa_atexit, which also covers the bundled C++ runtime, and
+//   -Wl,--defsym=__wrap___cxa_atexit=ddwaf_gate_cxa_atexit; for libddwaf.a,
+//   the build renames the symbols in the library's objects with objcopy.
 // - With MSVC (Windows), only ddwaf_static.lib is gated: the build renames
 //   atexit to dd_atx in its objects (cmake/coff_rename_syms.ps1); the gate
 //   itself registers with the CRT through _onexit, which atexit wraps, so that
@@ -103,24 +102,18 @@ void ddwaf_run_destructors(void)
 
 #  if defined(__linux__)
 
-// Defined by the linker's --wrap convention, as the real __cxa_atexit. Anything
-// that links this object without the renaming fails to link, instead of
-// silently bypassing the gate: the libddwaf_objects target adds
-// -Wl,--wrap=__cxa_atexit to the link of its consumers (cmake/objects.cmake).
+// The real __cxa_atexit, through the linker's --wrap convention (or objcopy, in
+// libddwaf.a). Anything that links this object without either fails to link,
+// instead of silently bypassing the gate: the libddwaf_objects target adds the
+// link options to its consumers (LIBDDWAF_GATE_LINK_OPTIONS, objects.cmake).
 extern int __real___cxa_atexit(destructor_fn fn, void *obj, void *dso);
-extern char __dso_handle __attribute__((visibility("hidden")));
 
 static void run_gated_destructors(void *arg);
 
-__attribute__((visibility("hidden"))) int __wrap___cxa_atexit(
+__attribute__((visibility("hidden"))) int ddwaf_gate_cxa_atexit(
     destructor_fn fn, void *obj, void *dso_handle)
 {
     return record_registration((struct destructor_call){.fn = fn, .obj = obj}, dso_handle);
-}
-
-int ddwaf_register_ungated_destructor(void (*fn)(void *), void *obj)
-{
-    return __real___cxa_atexit(fn, obj, &__dso_handle);
 }
 
 static int register_runtime_dispatcher(void *dso_handle)

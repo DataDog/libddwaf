@@ -8,18 +8,18 @@ else()
 endif()
 
 if(LINUX)
-    # The equivalent of shared.cmake's -Wl,--wrap=__cxa_atexit (see
-    # src/destructor_gate.c), which can only apply to a final link: rename the
-    # references in the library's own objects, so that those of the program
-    # linking libddwaf.a aren't affected. objcopy renames by original name, so
-    # the two renamings don't chain. This requires native objects, which is why
-    # LTO objects are never used for the static library (see objects.cmake).
+    # The equivalent of LIBDDWAF_GATE_LINK_OPTIONS (see objects.cmake), which
+    # can only apply to a final link: rename the references in the library's
+    # own objects, so that those of the program linking libddwaf.a aren't
+    # affected, and the program may wrap __cxa_atexit itself. objcopy renames
+    # by original name, so the two renamings don't chain. This requires native
+    # objects, which is why LTO objects are never used for the static library.
     if(NOT CMAKE_OBJCOPY)
         message(FATAL_ERROR "objcopy not found, required to build libddwaf.a on Linux (see src/destructor_gate.c)")
     endif()
     add_custom_command(TARGET libddwaf_static POST_BUILD
         COMMAND ${CMAKE_OBJCOPY}
-            --redefine-sym __cxa_atexit=__wrap___cxa_atexit
+            --redefine-sym __cxa_atexit=ddwaf_gate_cxa_atexit
             --redefine-sym __real___cxa_atexit=__cxa_atexit
             $<TARGET_FILE:libddwaf_static>
         VERBATIM)

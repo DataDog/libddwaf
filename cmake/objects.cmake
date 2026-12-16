@@ -1,3 +1,12 @@
+# On Linux, src/destructor_gate.c defines ddwaf_gate_cxa_atexit, through which
+# the library's __cxa_atexit calls must go. A final link (the shared library,
+# and whatever links these objects: the tests, the tools, ...) gets that with
+# these options; the static library gets it by renaming its symbols with
+# objcopy instead (static.cmake), so that its consumers' own links aren't
+# affected. The defsym gives the gate the name that --wrap expects.
+set(LIBDDWAF_GATE_LINK_OPTIONS
+    -Wl,--wrap=__cxa_atexit -Wl,--defsym=__wrap___cxa_atexit=ddwaf_gate_cxa_atexit)
+
 set(LIBDDWAF_SOURCE
     ${libddwaf_SOURCE_DIR}/src/clock.cpp
     ${libddwaf_SOURCE_DIR}/src/destructor_gate.c
@@ -173,10 +182,7 @@ function(gen_objects target_name)
         INTERFACE ${LIBDDWAF_INTERFACE_LIBRARIES})
 
     if(LINUX)
-        # src/destructor_gate.c needs the --wrap renaming in whatever links
-        # these objects (the tests, the tools, ...). The shared library gets it
-        # in shared.cmake and the static library through objcopy (static.cmake).
-        target_link_options(${target_name} INTERFACE -Wl,--wrap=__cxa_atexit)
+        target_link_options(${target_name} INTERFACE ${LIBDDWAF_GATE_LINK_OPTIONS})
     endif()
 endfunction()
 

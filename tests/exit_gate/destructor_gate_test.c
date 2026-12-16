@@ -32,8 +32,8 @@ int __cdecl dd_atx(void(__cdecl *fn)(void));
 #  define REGISTER(fn) dd_atx(fn)
 #  define DESTRUCTOR(name) static void __cdecl name(void)
 #else
-int __wrap___cxa_atexit(void (*fn)(void *), void *obj, void *dso_handle);
-#  define REGISTER(fn) __wrap___cxa_atexit(fn, NULL, NULL)
+int ddwaf_gate_cxa_atexit(void (*fn)(void *), void *obj, void *dso_handle);
+#  define REGISTER(fn) ddwaf_gate_cxa_atexit(fn, NULL, NULL)
 #  define DESTRUCTOR(name) static void name(__attribute__((unused)) void *arg)
 #endif
 
