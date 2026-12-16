@@ -45,9 +45,7 @@ std::vector<std::size_t> select(
     const auto selected = selection.module_rules(module);
 
     std::vector<std::size_t> positions;
-    for (auto i = selected.next(0, size); i < size; i = selected.next(i + 1, size)) {
-        positions.emplace_back(i);
-    }
+    for (const auto i : selected.range(0, size)) { positions.emplace_back(i); }
     return positions;
 }
 
@@ -170,28 +168,12 @@ TEST(TestRuleSelection, AttributeTargets)
     auto rs = rbuilder.build();
 
     // The index covers the same targets as the ruleset's rule addresses
-    EXPECT_EQ(rs->rule_addresses.count(), 2);
+    EXPECT_EQ(test::count(rs->rule_addresses), 2);
     const auto table = test::global_address_table();
     for (const auto target : rs->rule_addresses) {
         const std::string name{table->name(target)};
         EXPECT_EQ(select(*rs, rule_module_category::waf, {name}), positions{0}) << name;
     }
-}
-
-TEST(TestSelectedRules, Next)
-{
-    const std::vector<uint64_t> words{uint64_t{1} << 3 | uint64_t{1} << 63, 0, 0b100};
-    const selected_rules selected{words};
-
-    EXPECT_EQ(selected.next(0, 140), 3);
-    EXPECT_EQ(selected.next(3, 140), 3);
-    EXPECT_EQ(selected.next(4, 140), 63);
-    // Skips a whole empty word
-    EXPECT_EQ(selected.next(64, 140), 130);
-    EXPECT_EQ(selected.next(131, 140), 140);
-    // The end bounds the search, as for a collection of the module
-    EXPECT_EQ(selected.next(4, 63), 63);
-    EXPECT_EQ(selected.next(0, 3), 3);
 }
 
 } // namespace

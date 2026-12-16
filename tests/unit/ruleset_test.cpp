@@ -32,7 +32,7 @@ TEST(TestRuleset, InsertSingleBaseRule)
 
     EXPECT_EQ(ruleset.base_rules->size(), 1);
     EXPECT_EQ(ruleset.user_rules->size(), 0);
-    EXPECT_EQ(ruleset.rule_addresses.count(), 1);
+    EXPECT_EQ(test::count(ruleset.rule_addresses), 1);
 
     EXPECT_TRUE(ruleset.rule_addresses.test(get_target_index("http.client_ip")));
 }
@@ -54,7 +54,7 @@ TEST(TestRuleset, InsertSingleUserRule)
 
     EXPECT_EQ(ruleset.base_rules->size(), 0);
     EXPECT_EQ(ruleset.user_rules->size(), 1);
-    EXPECT_EQ(ruleset.rule_addresses.count(), 1);
+    EXPECT_EQ(test::count(ruleset.rule_addresses), 1);
 
     EXPECT_TRUE(ruleset.rule_addresses.test(get_target_index("http.client_ip")));
 }
@@ -91,7 +91,7 @@ TEST(TestRuleset, InsertBaseAndUserRule)
 
     EXPECT_EQ(ruleset.base_rules->size(), 1);
     EXPECT_EQ(ruleset.user_rules->size(), 1);
-    EXPECT_EQ(ruleset.rule_addresses.count(), 2);
+    EXPECT_EQ(test::count(ruleset.rule_addresses), 2);
 
     EXPECT_TRUE(ruleset.rule_addresses.test(get_target_index("http.client_ip")));
     EXPECT_TRUE(ruleset.rule_addresses.test(get_target_index("usr.id")));
@@ -154,7 +154,7 @@ TEST(TestRuleset, InsertMultipleBaseAndUserRule)
 
     EXPECT_EQ(ruleset.base_rules->size(), 4);
     EXPECT_EQ(ruleset.user_rules->size(), 4);
-    EXPECT_EQ(ruleset.rule_addresses.count(), 3);
+    EXPECT_EQ(test::count(ruleset.rule_addresses), 3);
 
     EXPECT_TRUE(ruleset.rule_addresses.test(get_target_index("http.client_ip")));
     EXPECT_TRUE(ruleset.rule_addresses.test(get_target_index("usr.id")));

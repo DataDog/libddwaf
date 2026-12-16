@@ -70,9 +70,9 @@ std_address_bitset used_addresses(const ruleset &rs, const configuration_spec &g
 {
     auto used = rs.rule_addresses | rs.filter_addresses | rs.preprocessor_addresses |
                 rs.postprocessor_addresses;
-    used.insert(address_registry::context_event_index);
+    used.set(address_registry::context_event_index);
     for (const auto &[id, spec] : global_config.processors) {
-        for (const auto &mapping : spec.mappings) { used.insert(mapping.output.index); }
+        for (const auto &mapping : spec.mappings) { used.set(mapping.output.index); }
     }
     return used;
 }

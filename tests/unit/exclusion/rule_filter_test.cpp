@@ -29,7 +29,7 @@ TEST(TestRuleFilter, Match)
 
     std_address_bitset addresses;
     filter.get_addresses(addresses);
-    EXPECT_EQ(addresses.count(), 1);
+    EXPECT_EQ(test::count(addresses), 1);
     EXPECT_TRUE(addresses.test(get_target_index("http.client_ip")));
 
     auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
@@ -60,7 +60,7 @@ TEST(TestRuleFilter, MatchWithDynamicMatcher)
 
     std_address_bitset addresses;
     filter.get_addresses(addresses);
-    EXPECT_EQ(addresses.count(), 1);
+    EXPECT_EQ(test::count(addresses), 1);
     EXPECT_TRUE(addresses.test(get_target_index("http.client_ip")));
 
     {

@@ -4,10 +4,13 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2021 Datadog, Inc.
 
-#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
+#include <memory>
 #include <vector>
 
+#include "bitset.hpp"
 #include "clock.hpp"
 #include "common/gtest_utils.hpp"
 #include "condition/scalar_condition.hpp"
@@ -21,9 +24,23 @@ using namespace std::literals;
 
 namespace {
 
+using bitset = basic_bitset<std::allocator<uint64_t>>;
+
+// A bitset with the positions set
+bitset make_bitset(std::initializer_list<std::size_t> positions)
+{
+    bitset bits;
+    for (const auto i : positions) { bits.set(i); }
+    return bits;
+}
+
 // The engine selects the rules a module evaluates, these tests select them all (up to 128)
-const std::array<uint64_t, 2> all_words{~uint64_t{0}, ~uint64_t{0}};
-const selected_rules all_rules{all_words};
+const bitset all_bits = [] {
+    bitset bits;
+    for (std::size_t i = 0; i < 128; ++i) { bits.set(i); }
+    return bits;
+}();
+const bitset_view all_rules = all_bits.view(0, 128);
 
 bool contains(auto results, auto id)
 {
@@ -1776,8 +1793,8 @@ TEST(TestModuleUngrouped, OnlySelectedRulesAreEvaluated)
     // Every rule matches, so the results identify the rules evaluated
     std::vector<rule_result> results;
     ddwaf::timer deadline = endless_timer();
-    mod.eval(
-        results, store, cache, selected_rules{std::vector<uint64_t>{0b0110}}, {}, {}, deadline);
+    const auto selected = make_bitset({1, 2});
+    mod.eval(results, store, cache, selected.view(0, 4), {}, {}, deadline);
     ASSERT_EQ(results.size(), 2);
     EXPECT_TRUE(contains(results, mod.get_rules()[1]->get_id()));
     EXPECT_TRUE(contains(results, mod.get_rules()[2]->get_id()));
@@ -1805,8 +1822,8 @@ TEST(TestModuleGrouped, OnlySelectedRulesAreEvaluated)
 
     std::vector<rule_result> results;
     ddwaf::timer deadline = endless_timer();
-    mod.eval(
-        results, store, cache, selected_rules{std::vector<uint64_t>{0b1010}}, {}, {}, deadline);
+    const auto selected = make_bitset({1, 3});
+    mod.eval(results, store, cache, selected.view(0, 4), {}, {}, deadline);
     ASSERT_EQ(results.size(), 2);
     EXPECT_TRUE(contains(results, mod.get_rules()[1]->get_id()));
     EXPECT_TRUE(contains(results, mod.get_rules()[3]->get_id()));

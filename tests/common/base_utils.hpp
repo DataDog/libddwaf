@@ -54,6 +54,14 @@ object_view get_target(const object_store &store, std::string_view address);
 
 namespace ddwaf::test {
 
+// Number of set bits of a bitset
+template <typename Bitset> std::size_t count(const Bitset &bits)
+{
+    std::size_t n = 0;
+    for ([[maybe_unused]] const auto i : bits) { ++n; }
+    return n;
+}
+
 class expression_builder {
 public:
     explicit expression_builder(std::size_t num_conditions) { conditions_.reserve(num_conditions); }

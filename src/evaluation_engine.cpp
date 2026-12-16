@@ -258,6 +258,7 @@ exclusion_policy &evaluation_engine::eval_filters(timer &deadline)
     return cache_.exclusions;
 }
 
+// Test only, see the declaration
 rule_verdict evaluation_engine::eval_rules(
     const exclusion_policy &policy, std::vector<rule_result> &results, timer &deadline)
 {

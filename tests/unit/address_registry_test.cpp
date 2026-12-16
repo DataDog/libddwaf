@@ -5,8 +5,6 @@
 // Copyright 2025 Datadog, Inc.
 
 #include <cstddef>
-#include <cstdint>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -111,8 +109,8 @@ TEST(TestAddressTable, SnapshotOfSubsetKeepsRegistryIds)
     }
 
     std_address_bitset ids;
-    ids.insert(address_registry::context_event_index);
-    for (std::size_t i = 0; i < names.size(); i += 3) { ids.insert(*registry.find(names[i])); }
+    ids.set(address_registry::context_event_index);
+    for (std::size_t i = 0; i < names.size(); i += 3) { ids.set(*registry.find(names[i])); }
     const auto table = registry.snapshot(ids);
 
     const auto last = *registry.find(names[99]);
@@ -189,192 +187,6 @@ TEST(TestAddressTable, CopyAndMove)
     EXPECT_EQ(moved.find("server.request.query"), query);
 }
 
-// Rule selection, among others, takes the bitsets as ranges
-static_assert(std::forward_iterator<address_bitset_iterator>);
-
-TEST(TestAddressBitset, SetTestReset)
-{
-    address_bitset bs{130};
-    EXPECT_EQ(bs.size(), 130);
-    EXPECT_FALSE(bs.any());
-
-    bs.set(0);
-    bs.set(64);
-    bs.set(129);
-    EXPECT_TRUE(bs.any());
-    EXPECT_TRUE(bs.test(0));
-    EXPECT_TRUE(bs.test(64));
-    EXPECT_TRUE(bs.test(129));
-    EXPECT_FALSE(bs.test(1));
-    EXPECT_FALSE(bs.test(1000));
-
-    bs.reset(64);
-    EXPECT_FALSE(bs.test(64));
-    bs.reset(1000);
-
-    bs.reset();
-    EXPECT_TRUE(bs.none());
-    EXPECT_EQ(bs.size(), 130);
-}
-
-TEST(TestAddressBitset, IteratesSetBitsInOrder)
-{
-    address_bitset bs{200};
-    const std::vector<target_index> expected{1, 63, 64, 127, 128, 199};
-    for (auto i : expected) { bs.set(i); }
-
-    std::vector<target_index> found{bs.begin(), bs.end()};
-    EXPECT_EQ(found, expected);
-
-    const address_bitset empty{200};
-    EXPECT_EQ(empty.begin(), empty.end());
-
-    const address_bitset none;
-    EXPECT_EQ(none.begin(), none.end());
-}
-
-TEST(TestAddressBitset, BitwiseOperators)
-{
-    address_bitset a{70};
-    a.set(1);
-    a.set(65);
-    address_bitset b{130};
-    b.set(1);
-    b.set(2);
-    b.set(129);
-
-    auto either = a | b;
-    EXPECT_EQ(either.size(), 130);
-    EXPECT_EQ((std::vector<target_index>{either.begin(), either.end()}),
-        (std::vector<target_index>{1, 2, 65, 129}));
-
-    // An AND retains the size of its left side
-    auto both = a;
-    both &= b;
-    EXPECT_EQ(both.size(), 70);
-    EXPECT_EQ((std::vector<target_index>{both.begin(), both.end()}), std::vector<target_index>{1});
-
-    both = b;
-    both &= a;
-    EXPECT_EQ(both.size(), 130);
-    EXPECT_EQ((std::vector<target_index>{both.begin(), both.end()}), std::vector<target_index>{1});
-
-    a &= b;
-    EXPECT_EQ((std::vector<target_index>{a.begin(), a.end()}), std::vector<target_index>{1});
-    a |= b;
-    EXPECT_EQ(a.size(), 130);
-    EXPECT_EQ(
-        (std::vector<target_index>{a.begin(), a.end()}), (std::vector<target_index>{1, 2, 129}));
-}
-
-TEST(TestAddressBitset, CompoundOperatorsAcrossAllocators)
-{
-    std_address_bitset a;
-    a.insert(1);
-    a.insert(65);
-
-    address_bitset b{130};
-    b.set(1);
-    b.set(129);
-
-    a |= b;
-    EXPECT_EQ(a.size(), 130);
-    EXPECT_EQ(
-        (std::vector<target_index>{a.begin(), a.end()}), (std::vector<target_index>{1, 65, 129}));
-
-    b.reset(129);
-    a &= b;
-    EXPECT_EQ(a.size(), 130);
-    EXPECT_EQ((std::vector<target_index>{a.begin(), a.end()}), std::vector<target_index>{1});
-
-    address_bitset c{10};
-    c.set(1);
-    c &= a;
-    EXPECT_EQ(c.size(), 10);
-    EXPECT_EQ((std::vector<target_index>{c.begin(), c.end()}), std::vector<target_index>{1});
-}
-
-TEST(TestAddressBitset, MoveLeavesSourceEmpty)
-{
-    std_address_bitset a{130};
-    a.set(129);
-
-    std_address_bitset b{std::move(a)};
-    EXPECT_TRUE(b.test(129));
-    // NOLINTBEGIN(bugprone-use-after-move,hicpp-invalid-access-moved)
-    EXPECT_EQ(a.size(), 0);
-    EXPECT_TRUE(a.words().empty());
-
-    a = std::move(b);
-    EXPECT_TRUE(a.test(129));
-    EXPECT_EQ(b.size(), 0);
-    EXPECT_TRUE(b.words().empty());
-    // NOLINTEND(bugprone-use-after-move,hicpp-invalid-access-moved)
-}
-
-TEST(TestAddressBitset, WordsIntersect)
-{
-    std_address_bitset a;
-    a.insert(129);
-    address_bitset b{70};
-    b.set(69);
-
-    EXPECT_EQ(a.words().size(), 3);
-    EXPECT_EQ(b.words().size(), 2);
-    EXPECT_FALSE(intersects(a.words(), b.words()));
-
-    b.words()[1] |= uint64_t{1} << 1;
-    EXPECT_TRUE(b.test(65));
-    a.insert(65);
-    EXPECT_TRUE(intersects(a.words(), b.words()));
-    EXPECT_TRUE(intersects(b.words(), a.words()));
-}
-
-TEST(TestAddressBitset, InsertGrowsAndCounts)
-{
-    std_address_bitset bs;
-    EXPECT_EQ(bs.count(), 0);
-
-    bs.insert(3);
-    EXPECT_EQ(bs.size(), 4);
-    bs.insert(130);
-    EXPECT_EQ(bs.size(), 131);
-    bs.insert(3);
-    EXPECT_EQ(bs.size(), 131);
-
-    EXPECT_EQ(bs.count(), 2);
-    EXPECT_EQ(
-        (std::vector<target_index>{bs.begin(), bs.end()}), (std::vector<target_index>{3, 130}));
-}
-
-TEST(TestAddressBitset, IntersectsAcrossAllocatorsAndSizes)
-{
-    std_address_bitset a;
-    a.insert(2);
-    a.insert(129);
-
-    address_bitset b{70};
-    EXPECT_FALSE(a.intersects(b));
-    EXPECT_FALSE(b.intersects(a));
-
-    b.set(3);
-    b.set(69);
-    EXPECT_FALSE(a.intersects(b));
-
-    b.set(2);
-    EXPECT_TRUE(a.intersects(b));
-    EXPECT_TRUE(b.intersects(a));
-
-    // A common bit beyond the words of the original, smaller, bitset
-    b.reset(2);
-    b.resize(200);
-    EXPECT_FALSE(a.intersects(b));
-    b.set(129);
-    EXPECT_TRUE(a.intersects(b));
-
-    EXPECT_FALSE(std_address_bitset{}.intersects(b));
-}
-
 TEST(TestAddressTable, StoreIgnoresUnknownAddresses)
 {
     address_registry registry;
@@ -393,8 +205,9 @@ TEST(TestAddressTable, StoreIgnoresUnknownAddresses)
     for (target_index id = 0; id < table.size(); ++id) {
         EXPECT_EQ(store.has_target(id), id == query);
     }
-    EXPECT_EQ((std::vector<target_index>{store.new_targets().begin(), store.new_targets().end()}),
-        std::vector<target_index>{query});
+    std::vector<target_index> new_targets;
+    for (const auto target : store.new_targets()) { new_targets.emplace_back(target); }
+    EXPECT_EQ(new_targets, std::vector<target_index>{query});
 }
 
 } // namespace

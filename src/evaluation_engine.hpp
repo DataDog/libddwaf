@@ -114,7 +114,9 @@ public:
     // This function below returns a reference to an internal object,
     // however using them this way helps with testing
     exclusion_policy &eval_filters(timer &deadline);
-    // Evaluates the rules referencing the targets registered in the current batch
+    // Evaluates the rules referencing the targets registered in the current
+    // batch. Test only: eval() builds the selection itself and calls the
+    // overload below.
     rule_verdict eval_rules(
         const exclusion_policy &policy, std::vector<rule_result> &results, timer &deadline);
 

@@ -262,7 +262,7 @@ public:
         expr_->get_addresses(addresses);
         for (const auto &mapping : mappings_) {
             for (const auto &input : mapping.inputs) {
-                for (const auto &target : input.targets) { addresses.insert(target.index); }
+                for (const auto &target : input.targets) { addresses.set(target.index); }
             }
         }
     }

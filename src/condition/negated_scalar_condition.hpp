@@ -49,7 +49,7 @@ public:
 
     void get_addresses(std_address_bitset &addresses) const override
     {
-        addresses.insert(target_.index);
+        addresses.set(target_.index);
     }
 
     static constexpr auto arguments()

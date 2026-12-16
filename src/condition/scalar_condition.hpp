@@ -45,7 +45,7 @@ public:
 
     void get_addresses(std_address_bitset &addresses) const override
     {
-        for (const auto &target : targets_) { addresses.insert(target.index); }
+        for (const auto &target : targets_) { addresses.set(target.index); }
     }
 
     static constexpr auto arguments()

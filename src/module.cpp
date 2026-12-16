@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "bitset.hpp"
 #include "clock.hpp"
 #include "exception.hpp"
 #include "exclusion/common.hpp"
@@ -89,14 +90,14 @@ ddwaf::timer &rule_module::get_deadline(ddwaf::timer &deadline) const
 }
 
 verdict_type rule_module::eval_with_collections(std::vector<rule_result> &results,
-    object_store &store, cache_type &cache, selected_rules selected,
+    object_store &store, cache_type &cache, bitset_view selected_rules,
     const exclusion_policy &exclusion, const matcher_mapper &dynamic_matchers,
     ddwaf::timer &deadline) const
 {
     verdict_type final_verdict = verdict_type::none;
     for (const auto &collection : collections_) {
-        auto i = selected.next(collection.begin, collection.end);
-        if (i == collection.end) {
+        const auto positions = selected_rules.range(collection.begin, collection.end);
+        if (positions.empty()) {
             continue;
         }
 
@@ -106,7 +107,7 @@ verdict_type rule_module::eval_with_collections(std::vector<rule_result> &result
         }
 
         DDWAF_DEBUG("Evaluating collection: {}", collection.name);
-        for (; i < collection.end; i = selected.next(i + 1, collection.end)) {
+        for (const auto i : positions) {
             const auto &rule = *rules_[i];
             auto [verdict, outcome] =
                 eval_rule(rule, store, cache.rules[i], exclusion, dynamic_matchers, deadline);
@@ -129,15 +130,14 @@ verdict_type rule_module::eval_with_collections(std::vector<rule_result> &result
 }
 
 verdict_type rule_module::eval(std::vector<rule_result> &results, object_store &store,
-    cache_type &cache, selected_rules selected, const exclusion_policy &exclusion,
+    cache_type &cache, bitset_view selected_rules, const exclusion_policy &exclusion,
     const matcher_mapper &dynamic_matchers, ddwaf::timer &deadline) const
 {
     auto &apt_deadline = get_deadline(deadline);
 
     if (collections_.empty()) {
         auto final_verdict = verdict_type::none;
-        for (auto i = selected.next(0, rules_.size()); i < rules_.size();
-             i = selected.next(i + 1, rules_.size())) {
+        for (const auto i : selected_rules.range(0, rules_.size())) {
             const auto &rule = *rules_[i];
             auto &rule_cache = cache.rules[i];
 
@@ -156,6 +156,6 @@ verdict_type rule_module::eval(std::vector<rule_result> &results, object_store &
     }
 
     return eval_with_collections(
-        results, store, cache, selected, exclusion, dynamic_matchers, apt_deadline);
+        results, store, cache, selected_rules, exclusion, dynamic_matchers, apt_deadline);
 }
 } // namespace ddwaf

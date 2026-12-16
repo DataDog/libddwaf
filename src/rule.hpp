@@ -170,7 +170,7 @@ public:
         for (const auto &attr : attributes_) {
             if (std::holds_alternative<rule_attribute::input_target>(attr.value_or_target)) {
                 const auto &input = std::get<rule_attribute::input_target>(attr.value_or_target);
-                addresses.insert(input.index);
+                addresses.set(input.index);
             }
         }
     }

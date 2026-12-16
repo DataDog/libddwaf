@@ -6,20 +6,20 @@
 
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <ranges>
-#include <span>
+#include <memory>
 #include <vector>
 
+#include "bitset.hpp"
 #include "context_allocator.hpp"
-#include "module.hpp"
 #include "module_category.hpp"
 #include "target_address.hpp"
 
 namespace ddwaf {
+
+class rule_module;
 
 // Rule selection: a batch only evaluates the rules referencing at least one
 // of the targets registered during it, i.e. its inputs and the outputs of the
@@ -27,23 +27,23 @@ namespace ddwaf {
 //
 // A rule is identified by its module and its position within the module (the
 // index into rule_module::get_rules(), in evaluation order). Each module's
-// selected rules are a bitset over those positions (see selected_rules).
+// selected rules are a bitset over those positions, viewed as a bitset_view.
 //
-// At build time, rule_selection::index maps each target to the bits it sets,
-// as word masks. At each batch, a rule_selection ORs in the masks of the
-// batch's targets, and each module walks its own bitset through
-// selected_rules.
+// A selection stores the bitsets of all the modules in a single bitset, one
+// module after another, each beginning at a view-aligned position so that it
+// can be viewed on its own (see basic_bitset::view_aligned):
 //
-//   rule_selection::index (built once per ruleset): target --> word masks
+//   [ waf: positions 0 .. W - 1 | padding ][ rasp: 0 .. R - 1 | padding ] ...
 //
-//     server.request.query --> waf word 0:  1 << 3   waf rule 3
-//                              waf word 1:  1 << 2   waf rule 66 (64 + 2)
-//                              rasp word 0: 1 << 1   rasp rule 1
-//     server.db.statement  --> rasp word 0: 1 << 1   rasp rule 1
+// At build time, rule_selection::index maps each target to the bitset of the
+// rules referencing it, laid out like a selection. At each batch, a
+// rule_selection ORs in the bitsets of the batch's targets, and each module
+// iterates the positions set in its own part.
 //
-//   A target's rules sharing a word share a mask, e.g. waf word 0: 0b1001 for
-//   waf rules 0 and 3. The index stores each word as its offset among the
-//   words of all the modules' bitsets, laid out one module after another.
+//   rule_selection::index (built once per ruleset): target --> rules
+//
+//     server.request.query --> waf rules 3 and 66, rasp rule 1
+//     server.db.statement  --> rasp rule 1
 //
 //   A batch registering only server.db.statement selects rasp rule 1:
 //
@@ -61,32 +61,24 @@ public:
         explicit index(const std::array<rule_module, rule_module_count> &modules);
 
     protected:
-        // Bits to set in one word of a selection's bitsets, word_idx being the
-        // word's index in the selection's words
-        struct word_mask {
-            uint32_t word_idx;
-            uint64_t mask;
-        };
-
-        // Targets being dense ids, the masks of all the targets are stored in
-        // a single vector, masks_, ordered by target, and target t maps to the
-        // range [mask_offsets_[t], mask_offsets_[t + 1]) of it. The ranges of
-        // the targets not referenced by any rule are empty. mask_offsets_ only
-        // covers the ids up to the largest referenced one, so it's empty if no
-        // rule references a target; larger ids select no rules.
-        std::vector<uint32_t> mask_offsets_;
-        std::vector<word_mask> masks_;
-        // Offset of the bitset of each module within a selection's words, plus
-        // the total number of words
+        // Targets being dense ids, target t selects the rules of
+        // target_rules_[t], a bitset of the size of a selection. The bitsets
+        // of the targets not referenced by any rule are empty, i.e. without
+        // storage, and select no rules. target_rules_ only covers the ids up
+        // to the largest referenced one, so it's empty if no rule references
+        // a target; larger ids select no rules.
+        std::vector<basic_bitset<std::allocator<uint64_t>>> target_rules_;
+        // Position of the bitset of each module within a selection's bitset,
+        // plus the size of the latter
         std::array<uint32_t, rule_module_count + 1> offsets_{};
 
         friend class rule_selection;
     };
 
-    explicit rule_selection(const index &idx) : index_(&idx), words_(idx.offsets_.back(), 0) {}
+    explicit rule_selection(const index &idx) : index_(&idx), rules_(idx.offsets_.back()) {}
 
     // Selects the rules referencing any of the targets
-    template <std::ranges::input_range Targets>
+    template <typename Targets>
     rule_selection(const index &idx, const Targets &targets) : rule_selection(idx)
     {
         for (const auto target : targets) { add(target); }
@@ -95,30 +87,25 @@ public:
     // Selects the rules referencing the target
     void add(target_index target)
     {
-        const auto &offsets = index_->mask_offsets_;
-        if (static_cast<std::size_t>(target) + 1 >= offsets.size()) {
-            return;
-        }
-        for (auto i = offsets[target]; i < offsets[target + 1]; ++i) {
-            const auto &[word_idx, mask] = index_->masks_[i];
-            words_[word_idx] |= mask;
+        const auto &target_rules = index_->target_rules_;
+        if (target < target_rules.size()) {
+            // Never larger than rules_, so it doesn't grow it
+            rules_ |= target_rules[target];
         }
     }
 
-    [[nodiscard]] bool empty() const
-    {
-        return std::all_of(words_.begin(), words_.end(), [](uint64_t w) { return w == 0; });
-    }
+    [[nodiscard]] bool empty() const { return !rules_.any(); }
 
-    [[nodiscard]] selected_rules module_rules(std::size_t module) const
+    [[nodiscard]] bitset_view module_rules(std::size_t module) const
     {
-        return selected_rules{std::span<const uint64_t>{words_.data() + index_->offsets_[module],
-            words_.data() + index_->offsets_[module + 1]}};
+        const auto first = index_->offsets_[module];
+        return rules_.view(first, index_->offsets_[module + 1] - first);
     }
 
 protected:
     const index *index_;
-    memory::vector<uint64_t> words_;
+    // The bitsets of all the modules, laid out as described above
+    basic_bitset<memory::context_allocator<uint64_t>> rules_;
 };
 
 } // namespace ddwaf
