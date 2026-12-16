@@ -19,7 +19,7 @@ TEST(TestInputBatchQueue, EnqueueAndApplySingleBatch)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
     input_batch_queue queue;
 
     EXPECT_TRUE(queue.insert_batch(store, object_builder_da::map({{"query", "hello"}})));
@@ -42,7 +42,7 @@ TEST(TestInputBatchQueue, EnqueueAndApplySingleBatch)
 
 TEST(TestInputBatchQueue, InsertNonMapBatchReturnsFalse)
 {
-    object_store store;
+    auto store = test::make_store();
     input_batch_queue queue;
 
     EXPECT_FALSE(queue.insert_batch(store, test::ddwaf_object_da::make_string("hello")));
@@ -52,7 +52,7 @@ TEST(TestInputBatchQueue, InsertNonMapBatchReturnsFalse)
 
 TEST(TestInputBatchQueue, EmptyBatchIsNotSkipped)
 {
-    object_store store;
+    auto store = test::make_store();
     input_batch_queue queue;
 
     // A map with no addresses is valid but enqueues nothing
@@ -65,7 +65,7 @@ TEST(TestInputBatchQueue, EnqueueAndApplyMultipleBatches)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store store;
+    auto store = test::make_store();
     input_batch_queue queue;
 
     EXPECT_TRUE(queue.insert_batches(
@@ -92,7 +92,7 @@ TEST(TestInputBatchQueue, EnqueueAndApplyMultipleBatches)
 
 TEST(TestInputBatchQueue, InsertBatchesNonArrayReturnsFalse)
 {
-    object_store store;
+    auto store = test::make_store();
     input_batch_queue queue;
 
     EXPECT_FALSE(queue.insert_batches(store, object_builder_da::map({{"query", "hello"}})));
@@ -101,7 +101,7 @@ TEST(TestInputBatchQueue, InsertBatchesNonArrayReturnsFalse)
 
 TEST(TestInputBatchQueue, InsertBatchesWithNonMapElementLeavesQueueUntouched)
 {
-    object_store store;
+    auto store = test::make_store();
     input_batch_queue queue;
 
     // The middle element is not a map: the whole call fails and nothing is queued
@@ -117,7 +117,7 @@ TEST(TestInputBatchQueue, FlushAppliesRemainingBatchesAsNonNew)
     auto query = get_target_index("query");
     auto url = get_target_index("url");
 
-    object_store store;
+    auto store = test::make_store();
     input_batch_queue queue;
 
     EXPECT_TRUE(queue.insert_batch(store, object_builder_da::map({{"query", "hello"}})));

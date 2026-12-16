@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "address_registry.hpp"
 #include "configuration/common/configuration.hpp"
 #include "configuration/common/configuration_collector.hpp"
 #include "configuration/common/raw_configuration.hpp"
@@ -23,7 +24,9 @@ namespace ddwaf {
 
 class configuration_manager {
 public:
-    configuration_manager() = default;
+    // The parsers register the addresses they come across in the registry,
+    // which must outlive the manager
+    explicit configuration_manager(address_registry &registry) : registry_(registry) {}
     ~configuration_manager() = default;
     configuration_manager(configuration_manager &&) = delete;
     configuration_manager(const configuration_manager &) = delete;
@@ -69,6 +72,8 @@ protected:
     static bool load(
         raw_configuration::map &root, configuration_collector &collector, ruleset_info &info);
 
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
+    address_registry &registry_;
     std::unordered_map<std::string, configuration_change_spec> configs_;
     configuration_spec global_config_;
     change_set changes_{change_set::none};

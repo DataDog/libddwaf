@@ -4,20 +4,19 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2025 Datadog, Inc.
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <map>
-#include <string>
-#include <unordered_map>
+#include <numeric>
 #include <utility>
 #include <vector>
 
+#include "address_bitset.hpp"
 #include "module.hpp"
 #include "module_category.hpp"
 #include "rule_selection.hpp"
 #include "target_address.hpp"
-#include "target_index_map.hpp"
 
 namespace ddwaf {
 
@@ -31,17 +30,15 @@ rule_selection::index::index(const std::array<rule_module, rule_module_count> &m
     }
     offsets_.back() = words;
 
-    // Rules are visited in word order, so a rule can only share the word of
-    // the last mask of its target, if any
-    std::map<target_index, std::vector<word_mask>> masks_by_target;
-    auto add_rule = [](std::vector<word_mask> &masks, uint32_t word_idx, uint64_t bit) {
-        if (!masks.empty() && masks.back().word_idx == word_idx) {
-            masks.back().mask |= bit;
-        } else {
-            masks.push_back(word_mask{.word_idx = word_idx, .mask = bit});
-        }
+    // Collect the bit each rule sets for each of its targets, then sort them
+    // by target and word, so that each target's masks are contiguous and its
+    // bits sharing a word are adjacent
+    struct target_bit {
+        target_index target;
+        word_mask bit;
     };
-    std::unordered_map<target_index, std::string> addresses;
+    std::vector<target_bit> bits;
+    std_address_bitset addresses;
     for (std::size_t m = 0; m < modules.size(); ++m) {
         const auto rules = modules[m].get_rules();
         for (std::size_t i = 0; i < rules.size(); ++i) {
@@ -49,23 +46,34 @@ rule_selection::index::index(const std::array<rule_module, rule_module_count> &m
                 static_cast<uint32_t>(offsets_[m] + (i / selected_rules::word_bits));
             const auto bit = uint64_t{1} << (i % selected_rules::word_bits);
 
-            addresses.clear();
+            addresses.reset();
             rules[i]->get_addresses(addresses);
-            for (const auto &[target, name] : addresses) {
-                add_rule(masks_by_target[target], word_idx, bit);
+            for (const auto target : addresses) {
+                bits.push_back({.target = target, .bit = {.word_idx = word_idx, .mask = bit}});
             }
         }
     }
-
-    std::vector<std::pair<target_index, range>> ranges;
-    ranges.reserve(masks_by_target.size());
-    for (const auto &[target, masks] : masks_by_target) {
-        ranges.emplace_back(
-            target, range{.begin = static_cast<uint32_t>(masks_.size()),
-                        .end = static_cast<uint32_t>(masks_.size() + masks.size())});
-        masks_.insert(masks_.end(), masks.begin(), masks.end());
+    if (bits.empty()) {
+        return;
     }
-    ranges_ = target_index_map<range>{ranges};
+    std::ranges::sort(bits, {}, [](const target_bit &tb) {
+        return std::pair{tb.target, tb.bit.word_idx};
+    });
+
+    // Merge the bits of each target sharing a word into a mask, counting the
+    // masks of target t in mask_offsets_[t + 1], then turn the counts into
+    // offsets
+    mask_offsets_.assign(static_cast<std::size_t>(bits.back().target) + 2, 0);
+    for (std::size_t i = 0; i < bits.size(); ++i) {
+        const auto &[target, bit] = bits[i];
+        if (i > 0 && bits[i - 1].target == target && bits[i - 1].bit.word_idx == bit.word_idx) {
+            masks_.back().mask |= bit.mask;
+        } else {
+            masks_.push_back(bit);
+            ++mask_offsets_[target + 1];
+        }
+    }
+    std::partial_sum(mask_offsets_.begin(), mask_offsets_.end(), mask_offsets_.begin());
 }
 
 } // namespace ddwaf

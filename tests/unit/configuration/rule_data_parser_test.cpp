@@ -23,7 +23,7 @@ TEST(TestRuleDataParser, ParseIPData)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 
@@ -60,7 +60,7 @@ TEST(TestRuleDataParser, ParseStringData)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 
@@ -97,7 +97,7 @@ TEST(TestRuleDataParser, ParseMultipleData)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 
@@ -136,7 +136,7 @@ TEST(TestRuleDataParser, ParseUnknownDataID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 
@@ -175,7 +175,7 @@ TEST(TestRuleDataParser, ParseUnsupportedTypes)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 
@@ -248,7 +248,7 @@ TEST(TestRuleDataParser, ParseUnknownDataIDWithUnsupportedType)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 
@@ -309,7 +309,7 @@ TEST(TestRuleDataParser, ParseMissingType)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 
@@ -370,7 +370,7 @@ TEST(TestRuleDataParser, ParseMissingID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 
@@ -430,7 +430,7 @@ TEST(TestRuleDataParser, ParseMissingData)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_rule_data(input, collector, section);
 

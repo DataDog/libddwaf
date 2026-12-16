@@ -27,14 +27,14 @@ TEST(TestRuleFilter, Match)
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     ddwaf::rule_filter filter{"filter", builder.build(), {rule.get()}};
 
-    std::unordered_map<target_index, std::string> addresses;
+    std_address_bitset addresses;
     filter.get_addresses(addresses);
-    EXPECT_EQ(addresses.size(), 1);
-    EXPECT_STREQ(addresses.begin()->second.c_str(), "http.client_ip");
+    EXPECT_EQ(addresses.count(), 1);
+    EXPECT_TRUE(addresses.test(get_target_index("http.client_ip")));
 
     auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -58,15 +58,15 @@ TEST(TestRuleFilter, MatchWithDynamicMatcher)
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     ddwaf::rule_filter filter{"filter", builder.build(), {rule.get()}};
 
-    std::unordered_map<target_index, std::string> addresses;
+    std_address_bitset addresses;
     filter.get_addresses(addresses);
-    EXPECT_EQ(addresses.size(), 1);
-    EXPECT_STREQ(addresses.begin()->second.c_str(), "http.client_ip");
+    EXPECT_EQ(addresses.count(), 1);
+    EXPECT_TRUE(addresses.test(get_target_index("http.client_ip")));
 
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -79,7 +79,7 @@ TEST(TestRuleFilter, MatchWithDynamicMatcher)
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -109,7 +109,7 @@ TEST(TestRuleFilter, NoMatch)
 
     auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -143,7 +143,7 @@ TEST(TestRuleFilter, ValidateCachedMatch)
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -153,7 +153,7 @@ TEST(TestRuleFilter, ValidateCachedMatch)
     {
         auto root = object_builder_da::map({{"usr.id", "admin"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -185,7 +185,7 @@ TEST(TestRuleFilter, CachedMatchAndSubcontextMatch)
 
     ddwaf::rule_filter::cache_type cache;
 
-    object_store store;
+    auto store = test::make_store();
     // To validate that the cache works, we pass an object store containing
     // only the latest address. This ensures that the IP condition can't be
     // matched on the second run.
@@ -233,7 +233,7 @@ TEST(TestRuleFilter, MatchWithoutCache)
     // In this instance we pass a complete store with both addresses but an
     // empty cache on every run to ensure that both conditions are matched on
     // the second run when there isn't a cached match.
-    object_store store;
+    auto store = test::make_store();
     {
         ddwaf::rule_filter::cache_type cache;
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
@@ -278,7 +278,7 @@ TEST(TestRuleFilter, NoMatchWithoutCache)
         ddwaf::rule_filter::cache_type cache;
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -289,7 +289,7 @@ TEST(TestRuleFilter, NoMatchWithoutCache)
         ddwaf::rule_filter::cache_type cache;
         auto root = object_builder_da::map({{"usr.id", "admin"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -314,7 +314,7 @@ TEST(TestRuleFilter, FullCachedMatchSecondRun)
     auto rule = std::make_shared<core_rule>(core_rule("", "", {}, std::make_shared<expression>()));
     ddwaf::rule_filter filter{"filter", builder.build(), {rule.get()}};
 
-    object_store store;
+    auto store = test::make_store();
     ddwaf::rule_filter::cache_type cache;
 
     // In this test we validate that when a match has already occurred, the

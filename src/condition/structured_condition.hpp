@@ -11,10 +11,10 @@
 #include <optional>
 #include <string>
 #include <tuple>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "address_bitset.hpp"
 #include "argument_retriever.hpp"
 #include "clock.hpp"
 #include "condition/base.hpp"
@@ -83,10 +83,10 @@ public:
         }};
     }
 
-    void get_addresses(std::unordered_map<target_index, std::string> &addresses) const override
+    void get_addresses(std_address_bitset &addresses) const override
     {
         for (const auto &arg : arguments_) {
-            for (const auto &target : arg.targets) { addresses.emplace(target.index, target.name); }
+            for (const auto &target : arg.targets) { addresses.insert(target.index); }
         }
     }
 

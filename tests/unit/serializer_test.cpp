@@ -23,7 +23,7 @@ TEST(TestEventSerializer, SerializeNothing)
     result_serializer serializer(nullptr, actions);
 
     std::vector<rule_result> results;
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -38,7 +38,7 @@ TEST(TestEventSerializer, SerializeEmptyEvent)
 {
     result_serializer serializer(nullptr, action_mapper_builder().build());
 
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
     ddwaf::timer deadline{2s};
     auto [result_object, output] = serializer.initialise_result_object();
@@ -97,7 +97,7 @@ TEST(TestEventSerializer, SerializeSingleEventSingleMatch)
     };
 
     std::vector<rule_result> results{result};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -174,7 +174,7 @@ TEST(TestEventSerializer, SerializeSingleEventMultipleMatches)
     };
 
     std::vector<rule_result> results{result};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -306,7 +306,7 @@ TEST(TestEventSerializer, SerializeMultipleEvents)
     };
 
     std::vector<rule_result> results{result0, result1, result2};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -391,7 +391,7 @@ TEST(TestEventSerializer, SerializeEventNoActions)
     };
 
     std::vector<rule_result> results{result};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -447,7 +447,7 @@ TEST(TestEventSerializer, SerializeAllTags)
     };
 
     std::vector<rule_result> results{result};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -504,7 +504,7 @@ TEST(TestEventSerializer, NoMonitorActions)
     };
 
     std::vector<rule_result> results{result};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -562,7 +562,7 @@ TEST(TestEventSerializer, UndefinedActions)
     };
 
     std::vector<rule_result> results{result};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -620,7 +620,7 @@ TEST(TestEventSerializer, StackTraceAction)
     };
 
     std::vector<rule_result> results{result};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};
@@ -696,7 +696,7 @@ TEST(TestEventSerializer, SerializeMultiArgMatchWithKeyPaths)
     };
 
     std::vector<rule_result> results{result};
-    object_store store;
+    auto store = test::make_store();
     attribute_collector collector;
 
     ddwaf::timer deadline{2s};

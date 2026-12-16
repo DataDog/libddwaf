@@ -12,6 +12,9 @@
 #include <utility>
 #include <vector>
 
+#include "address_bitset.hpp"
+#include "address_registry.hpp"
+#include "address_table.hpp"
 #include "builder/action_mapper_builder.hpp"
 #include "builder/matcher_builder.hpp"
 #include "builder/processor_builder.hpp"
@@ -58,10 +61,26 @@ std::set<T *> resolve_references(
     return rule_refs;
 }
 
+// Ids of the addresses of the inputs that the ruleset can read: those used by
+// its rules, filters and processors, the outputs of its processors, which
+// aren't generated if provided, and the context event address. Unlike the
+// registry, which keeps the addresses of removed or rejected configurations,
+// this set only grows with the configuration in use.
+std_address_bitset used_addresses(const ruleset &rs, const configuration_spec &global_config)
+{
+    auto used = rs.rule_addresses | rs.filter_addresses | rs.preprocessor_addresses |
+                rs.postprocessor_addresses;
+    used.insert(address_registry::context_event_index);
+    for (const auto &[id, spec] : global_config.processors) {
+        for (const auto &mapping : spec.mappings) { used.insert(mapping.output.index); }
+    }
+    return used;
+}
+
 } // namespace
 
-std::shared_ptr<ruleset> ruleset_builder::build(
-    const configuration_spec &global_config, change_set current_changes)
+std::shared_ptr<ruleset> ruleset_builder::build(const configuration_spec &global_config,
+    change_set current_changes, const address_registry &registry)
 {
     constexpr static change_set base_rule_update =
         change_set::rules | change_set::rule_overrides | change_set::actions;
@@ -254,6 +273,8 @@ std::shared_ptr<ruleset> ruleset_builder::build(
     rs->insert_filters(input_filters_);
     rs->insert_preprocessors(preprocessors_);
     rs->insert_postprocessors(postprocessors_);
+    rs->address_table = std::make_shared<const address_table>(
+        registry.snapshot(used_addresses(*rs, global_config)));
     rs->rule_matchers = rule_matchers_;
     rs->exclusion_matchers = exclusion_matchers_;
     rs->scanners = scanners_;

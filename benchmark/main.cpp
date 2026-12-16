@@ -4,6 +4,7 @@
 // This product includes software developed at Datadog
 // (https://www.datadoghq.com/). Copyright 2022 Datadog, Inc.
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -157,6 +158,9 @@ int main(int argc, char *argv[])
             uint32_t addrs_len;
             const auto *const addrs = ddwaf_known_addresses(handle, &addrs_len);
             std::vector<std::string_view> addresses{addrs, addrs + static_cast<size_t>(addrs_len)};
+            // Sort the addresses so that the random inputs drawn per address
+            // don't depend on the order in which the library reports them.
+            std::ranges::sort(addresses);
 
             benchmark::runner runner(std::move(name), s);
 

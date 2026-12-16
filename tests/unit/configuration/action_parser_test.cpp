@@ -23,7 +23,7 @@ TEST(TestActionParser, EmptyActions)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -61,7 +61,7 @@ TEST(TestActionParser, SingleAction)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -137,7 +137,7 @@ TEST(TestActionParser, RedirectAction)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -213,7 +213,7 @@ TEST(TestActionParser, RedirectActionInvalidStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -262,7 +262,7 @@ TEST(TestActionParser, RedirectActionNegativeStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -311,7 +311,7 @@ TEST(TestActionParser, RedirectActionStatusCodeOutOfRange)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -360,7 +360,7 @@ TEST(TestActionParser, RedirectActionInvalid300StatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -409,7 +409,7 @@ TEST(TestActionParser, RedirectActionStringStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -458,7 +458,7 @@ TEST(TestActionParser, RedirectActionValidFloatStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -507,7 +507,7 @@ TEST(TestActionParser, RedirectActionInvalidFloatStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -556,7 +556,7 @@ TEST(TestActionParser, RedirectActionMissingStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -605,7 +605,7 @@ TEST(TestActionParser, RedirectActionMissingLocation)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -655,7 +655,7 @@ TEST(TestActionParser, RedirectActionNonHttpURL)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -705,7 +705,7 @@ TEST(TestActionParser, RedirectActionInvalidRelativePathURL)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -755,7 +755,7 @@ TEST(TestActionParser, OverrideDefaultBlockAction)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -804,7 +804,7 @@ TEST(TestActionParser, BlockActionMissingStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -854,7 +854,7 @@ TEST(TestActionParser, BlockActionNegativeStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -904,7 +904,7 @@ TEST(TestActionParser, BlockActionStringStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -954,7 +954,7 @@ TEST(TestActionParser, BlockActionInvalidFloatStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1004,7 +1004,7 @@ TEST(TestActionParser, BlockActionValidFloatStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1054,7 +1054,7 @@ TEST(TestActionParser, BlockActionStatusCodeOutOfRange)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1104,7 +1104,7 @@ TEST(TestActionParser, UnknownActionType)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1142,7 +1142,7 @@ TEST(TestActionParser, BlockActionMissingGrpcStatusCode)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1192,7 +1192,7 @@ TEST(TestActionParser, BlockActionMissingType)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1242,7 +1242,7 @@ TEST(TestActionParser, BlockActionMissingParameters)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1292,7 +1292,7 @@ TEST(TestActionParser, MissingID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1332,7 +1332,7 @@ TEST(TestActionParser, MissingType)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1371,7 +1371,7 @@ TEST(TestActionParser, MissingParameters)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1411,7 +1411,7 @@ TEST(TestActionParser, DuplicateAction)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1456,7 +1456,7 @@ TEST(TestActionParser, ParameterTypes)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1521,7 +1521,7 @@ TEST(TestActionParser, InvalidParameterContainer)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);
@@ -1558,7 +1558,7 @@ TEST(TestActionParser, InvalidParameterType)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto actions_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_actions(actions_array, collector, section);

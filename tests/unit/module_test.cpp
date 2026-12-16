@@ -57,7 +57,7 @@ TEST(TestModuleUngrouped, SingleRuleMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -122,7 +122,7 @@ TEST(TestModuleUngrouped, MultipleMonitoringRuleMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -190,7 +190,7 @@ TEST(TestModuleUngrouped, BlockingRuleMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -247,7 +247,7 @@ TEST(TestModuleUngrouped, MonitoringRuleMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -317,7 +317,7 @@ TEST(TestModuleUngrouped, BlockingRuleMatchBasePrecedence)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -377,7 +377,7 @@ TEST(TestModuleUngrouped, BlockingRuleMatchUserPrecedence)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -416,7 +416,7 @@ TEST(TestModuleUngrouped, NonExpiringModule)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -453,7 +453,7 @@ TEST(TestModuleUngrouped, ExpiringModule)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -492,7 +492,7 @@ TEST(TestModuleUngrouped, DisabledRules)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -544,7 +544,7 @@ TEST(TestModuleGrouped, MultipleGroupsMonitoringRuleMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -600,7 +600,7 @@ TEST(TestModuleGrouped, MultipleGroupsBlockingRuleMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -655,7 +655,7 @@ TEST(TestModuleGrouped, SingleGroupBlockingRuleMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -709,7 +709,7 @@ TEST(TestModuleGrouped, SingleGroupMonitoringRuleMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -764,7 +764,7 @@ TEST(TestModuleGrouped, UserPrecedenceSingleGroupMonitoringUserMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -819,7 +819,7 @@ TEST(TestModuleGrouped, BasePrecedenceSingleGroupMonitoringBaseMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -875,7 +875,7 @@ TEST(TestModuleGrouped, UserPrecedenceSingleGroupBlockingBaseMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -931,7 +931,7 @@ TEST(TestModuleGrouped, UserPrecedenceSingleGroupBlockingUserMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -987,7 +987,7 @@ TEST(TestModuleGrouped, BasePrecedenceSingleGroupBlockingBaseMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1043,7 +1043,7 @@ TEST(TestModuleGrouped, BasePrecedenceSingleGroupBlockingUserMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1098,7 +1098,7 @@ TEST(TestModuleGrouped, UserPrecedenceMultipleGroupsMonitoringMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1154,7 +1154,7 @@ TEST(TestModuleGrouped, UserPrecedenceMultipleGroupsBlockingMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1209,7 +1209,7 @@ TEST(TestModuleGrouped, BasePrecedenceMultipleGroupsMonitoringMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1265,7 +1265,7 @@ TEST(TestModuleGrouped, BasePrecedenceMultipleGroupsBlockingMatch)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1410,7 +1410,7 @@ TEST(TestModuleGrouped, MultipleGroupsRulesAndMatches)
         rule_module_cache cache;
         mod.init_cache(cache);
 
-        object_store store;
+        auto store = test::make_store();
 
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.2"}});
         store.insert_and_apply(std::move(root));
@@ -1512,7 +1512,7 @@ TEST(TestModuleGrouped, MultipleGroupsSingleMatchPerGroup)
         rule_module_cache cache;
         mod.init_cache(cache);
 
-        object_store store;
+        auto store = test::make_store();
 
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1615,7 +1615,7 @@ TEST(TestModuleGrouped, MultipleGroupsOnlyBlockingMatch)
         rule_module_cache cache;
         mod.init_cache(cache);
 
-        object_store store;
+        auto store = test::make_store();
 
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1656,7 +1656,7 @@ TEST(TestModuleGrouped, DisabledRules)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1691,7 +1691,7 @@ TEST(TestModuleGrouped, NonExpiringModule)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1728,7 +1728,7 @@ TEST(TestModuleGrouped, ExpiringModule)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     {
         auto root = object_builder_da::map({{"http.client_ip", "192.168.0.1"}});
 
@@ -1770,7 +1770,7 @@ TEST(TestModuleUngrouped, OnlySelectedRulesAreEvaluated)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(object_builder_da::map({{"http.client_ip", "192.168.0.1"}}));
 
     // Every rule matches, so the results identify the rules evaluated
@@ -1800,7 +1800,7 @@ TEST(TestModuleGrouped, OnlySelectedRulesAreEvaluated)
     rule_module_cache cache;
     mod.init_cache(cache);
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(object_builder_da::map({{"http.client_ip", "192.168.0.1"}}));
 
     std::vector<rule_result> results;

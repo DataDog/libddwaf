@@ -151,7 +151,7 @@ public:
         : mr_(std::make_shared<memory::monotonic_buffer_resource>())
     {
         const memory::memory_resource_guard guard(mr_.get());
-        store_ = std::make_shared<object_store>();
+        store_ = std::make_shared<object_store>(*ruleset->address_table);
         engine_ = std::make_unique<evaluation_engine>(
             evaluation_engine::context_engine(std::move(ruleset), *store_, output_alloc));
     }

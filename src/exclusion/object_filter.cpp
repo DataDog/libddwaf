@@ -3,6 +3,7 @@
 //
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2021 Datadog, Inc.
+#include <cstddef>
 #include <stack>
 #include <string_view>
 #include <tuple>
@@ -97,24 +98,29 @@ void iterate_object(const path_trie::traverser &filter, object_view object,
 object_set object_filter::match(
     const object_store &store, cache_type &cache, ddwaf::timer &deadline) const
 {
+    if (cache.size() < targets_.size()) {
+        cache.resize(targets_.size());
+    }
+
     object_set objects_to_exclude;
-    for (const auto &[target, filter] : target_paths_) {
+    for (std::size_t i = 0; i < targets_.size(); ++i) {
         if (deadline.expired()) {
             throw ddwaf::timeout_exception();
         }
 
-        auto object = store.get_target(target);
+        const auto &target = targets_[i];
+        auto object = store.get_target(target.index);
         if (!object.has_value()) {
             continue;
         }
 
-        auto &cached_object = cache[target];
+        auto &cached_object = cache[i];
         if (cached_object == object) {
             continue;
         }
 
         cached_object = object;
-        iterate_object(filter.get_traverser(), object, objects_to_exclude);
+        iterate_object(target.paths.get_traverser(), object, objects_to_exclude);
     }
 
     return objects_to_exclude;

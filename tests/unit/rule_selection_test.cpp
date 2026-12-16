@@ -5,6 +5,7 @@
 // Copyright 2025 Datadog, Inc.
 
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -72,6 +73,22 @@ TEST(TestRuleSelection, UnknownTarget)
     EXPECT_TRUE(selection.empty());
     selection.add(get_target_index("server.request.query"));
     EXPECT_FALSE(selection.empty());
+}
+
+TEST(TestRuleSelection, TargetBeyondIndex)
+{
+    test::ruleset_builder rbuilder;
+    rbuilder.insert_base_rule(make_rule("id", {"server.request.query"}));
+    auto rs = rbuilder.build();
+
+    // Ids larger than any rule address, e.g. of addresses registered after
+    // the ruleset was built, select no rules
+    rule_selection selection{rs->rule_index};
+    const auto query = get_target_index("server.request.query");
+    selection.add(query + 1);
+    selection.add(query + 1000);
+    selection.add(std::numeric_limits<target_index>::max());
+    EXPECT_TRUE(selection.empty());
 }
 
 TEST(TestRuleSelection, RulesAcrossModules)
@@ -153,8 +170,10 @@ TEST(TestRuleSelection, AttributeTargets)
     auto rs = rbuilder.build();
 
     // The index covers the same targets as the ruleset's rule addresses
-    EXPECT_EQ(rs->rule_addresses.size(), 2);
-    for (const auto &[target, name] : rs->rule_addresses) {
+    EXPECT_EQ(rs->rule_addresses.count(), 2);
+    const auto table = test::global_address_table();
+    for (const auto target : rs->rule_addresses) {
+        const std::string name{table->name(target)};
         EXPECT_EQ(select(*rs, rule_module_category::waf, {name}), positions{0}) << name;
     }
 }

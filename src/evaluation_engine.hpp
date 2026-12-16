@@ -140,13 +140,7 @@ protected:
 
     bool check_new_filter_targets() const
     {
-        // NOLINTNEXTLINE(readability-use-anyofallof)
-        for (const auto &[target, str] : ruleset_->filter_addresses) {
-            if (store_.is_new_target(target)) {
-                return true;
-            }
-        }
-        return false;
+        return ruleset_->filter_addresses.intersects(store_.new_targets());
     }
 
     // This memory resource is used primarily for the allocation of memory

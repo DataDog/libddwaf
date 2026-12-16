@@ -23,7 +23,7 @@ TEST(TestExclusionDataParser, ParseIPData)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 
@@ -60,7 +60,7 @@ TEST(TestExclusionDataParser, ParseStringData)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 
@@ -97,7 +97,7 @@ TEST(TestExclusionDataParser, ParseMultipleData)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 
@@ -136,7 +136,7 @@ TEST(TestExclusionDataParser, ParseUnknownDataID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 
@@ -175,7 +175,7 @@ TEST(TestExclusionDataParser, ParseUnsupportedTypes)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 
@@ -248,7 +248,7 @@ TEST(TestExclusionDataParser, ParseUnknownDataIDWithUnsupportedType)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 
@@ -309,7 +309,7 @@ TEST(TestExclusionDataParser, ParseMissingType)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 
@@ -370,7 +370,7 @@ TEST(TestExclusionDataParser, ParseMissingID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 
@@ -430,7 +430,7 @@ TEST(TestExclusionDataParser, ParseMissingData)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     parse_exclusion_data(input, collector, section);
 

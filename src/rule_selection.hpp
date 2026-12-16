@@ -18,7 +18,6 @@
 #include "module.hpp"
 #include "module_category.hpp"
 #include "target_address.hpp"
-#include "target_index_map.hpp"
 
 namespace ddwaf {
 
@@ -69,15 +68,13 @@ public:
             uint64_t mask;
         };
 
-        // Rather than a target_index_map<std::vector<word_mask>>, the masks of
-        // all the targets are stored in a single vector, masks_, and each
-        // target maps to its range of it; the ranges don't overlap.
-        struct range {
-            uint32_t begin{0};
-            uint32_t end{0};
-        };
-
-        target_index_map<range> ranges_;
+        // Targets being dense ids, the masks of all the targets are stored in
+        // a single vector, masks_, ordered by target, and target t maps to the
+        // range [mask_offsets_[t], mask_offsets_[t + 1]) of it. The ranges of
+        // the targets not referenced by any rule are empty. mask_offsets_ only
+        // covers the ids up to the largest referenced one, so it's empty if no
+        // rule references a target; larger ids select no rules.
+        std::vector<uint32_t> mask_offsets_;
         std::vector<word_mask> masks_;
         // Offset of the bitset of each module within a selection's words, plus
         // the total number of words
@@ -98,11 +95,11 @@ public:
     // Selects the rules referencing the target
     void add(target_index target)
     {
-        const auto *range = index_->ranges_.find(target);
-        if (range == nullptr) {
+        const auto &offsets = index_->mask_offsets_;
+        if (static_cast<std::size_t>(target) + 1 >= offsets.size()) {
             return;
         }
-        for (auto i = range->begin; i < range->end; ++i) {
+        for (auto i = offsets[target]; i < offsets[target + 1]; ++i) {
             const auto &[word_idx, mask] = index_->masks_[i];
             words_[word_idx] |= mask;
         }

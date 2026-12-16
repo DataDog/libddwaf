@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "address_registry.hpp"
 #include "condition/base.hpp"
 #include "configuration/common/raw_configuration.hpp"
 #include "expression.hpp"
@@ -16,10 +17,12 @@
 namespace ddwaf {
 
 // TODO: merge these and use default arguments
+// The ids of the addresses of the conditions are obtained from the registry
 std::shared_ptr<expression> parse_expression(const raw_configuration::vector &conditions_array,
-    data_source source, const std::vector<transformer_id> &transformers);
+    data_source source, const std::vector<transformer_id> &transformers,
+    address_registry &registry);
 
 std::shared_ptr<expression> parse_simplified_expression(
-    const raw_configuration::vector &conditions_array);
+    const raw_configuration::vector &conditions_array, address_registry &registry);
 
 } // namespace ddwaf

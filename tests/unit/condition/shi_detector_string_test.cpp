@@ -27,7 +27,7 @@ TEST(TestShiDetectorString, InvalidType)
              owned_object{{.type = object_type::invalid}, memory::get_default_resource()}},
             {"server.request.query", "whatever"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -42,7 +42,7 @@ TEST(TestShiDetectorString, EmptyResource)
     auto root = object_builder_da::map(
         {{"server.sys.shell.cmd", ""}, {"server.request.query", "whatever"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -82,7 +82,7 @@ TEST(TestShiDetectorString, NoMatchAndFalsePositives)
             {"server.request.query", param},
         });
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -112,7 +112,7 @@ TEST(TestShiDetectorString, ExecutablesAndRedirections)
             {"server.request.query", param},
         });
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -154,7 +154,7 @@ TEST(TestShiDetectorString, InjectionsWithinCommandSubstitution)
             {"server.request.query", param},
         });
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -189,7 +189,7 @@ TEST(TestShiDetectorString, InjectionsWithinProcessSubstitution)
             {"server.request.query", param},
         });
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -226,7 +226,7 @@ TEST(TestShiDetectorString, OffByOnePayloadsMatch)
             {"server.request.query", param},
         });
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -284,7 +284,7 @@ TEST(TestShiDetectorString, MultipleArgumentsMatch)
         auto root = object_builder_da::map({{"server.sys.shell.cmd", resource},
             {"server.request.query", yaml_to_object<owned_object>(params)}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -320,7 +320,7 @@ TEST(TestShiDetectorString, NoMatchWithoutTransformer)
         {"server.request.query", "%3B%20cat%20%2Fetc%2Fpasswd"},
     });
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -339,7 +339,7 @@ TEST(TestShiDetectorString, MatchWithTransformer)
         {"server.request.query", "%3B%20cat%20%2Fetc%2Fpasswd"},
     });
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -367,7 +367,7 @@ TEST(TestShiDetectorString, MatchWithMultipleTransformers)
         {"server.request.query", "JTNCJTIwY2F0JTIwJTJGZXRjJTJGcGFzc3dk"},
     });
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -390,7 +390,7 @@ TEST(TestShiDetectorString, MatchWithUnappliedTransformer)
         {"server.request.query", "; cat /etc/passwd"},
     });
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -413,7 +413,7 @@ TEST(TestShiDetectorString, MatchWithTransformerWithinContainer)
                                      {"payload", "%3B%20cat%20%2Fetc%2Fpasswd"}})},
     });
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -441,7 +441,7 @@ TEST(TestShiDetectorString, ResourceNotTransformed)
         {"server.request.query", "; cat /etc/passwd"},
     });
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -464,7 +464,7 @@ TEST(TestShiDetectorString, NoMatchOnEmptyTransformedParameter)
         {"server.request.query", nulls},
     });
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -486,7 +486,7 @@ TEST(TestShiDetectorString, TimeoutWithNonMatchingParams)
         array.emplace_back("no-injection-here-" + std::to_string(i));
     }
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{0s};

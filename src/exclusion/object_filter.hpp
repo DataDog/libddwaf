@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map> // IWYU pragma: keep
@@ -20,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "address_bitset.hpp"
 #include "clock.hpp"
 #include "context_allocator.hpp"
 #include "exclusion/common.hpp"
@@ -241,31 +243,41 @@ inline std::ostream &operator<<(std::ostream &os, const path_trie::traverser::st
 
 class object_filter {
 public:
-    // cache_type will always be limited by target_paths_.size(), so it can use
+    // The object last matched for each of the targets of the filter, in the
+    // order of targets_; its size is limited by targets_.size(), so it can use
     // the context allocator
-    using cache_type = memory::unordered_map<target_index, object_cache_key>;
+    using cache_type = memory::vector<object_cache_key>;
 
     object_filter() = default;
 
-    void insert(
-        target_index target, std::string name, const std::vector<std::string_view> &key_path = {})
+    void insert(target_index target, const std::vector<std::string_view> &key_path = {})
     {
-        target_paths_[target].insert(key_path);
-        targets_.emplace(target, std::move(name));
+        // A filter has a handful of targets, so a linear search is enough
+        auto it = std::find_if(targets_.begin(), targets_.end(),
+            [target](const filter_target &t) { return t.index == target; });
+        if (it == targets_.end()) {
+            it = targets_.insert(targets_.end(), filter_target{.index = target, .paths = {}});
+        }
+        it->paths.insert(key_path);
     }
 
-    [[nodiscard]] bool empty() const { return target_paths_.empty(); }
+    [[nodiscard]] bool empty() const { return targets_.empty(); }
 
     object_set match(const object_store &store, cache_type &cache, ddwaf::timer &deadline) const;
 
-    void get_addresses(std::unordered_map<target_index, std::string> &addresses) const
+    void get_addresses(std_address_bitset &addresses) const
     {
-        for (const auto &[index, str] : targets_) { addresses.emplace(index, str); }
+        for (const auto &target : targets_) { addresses.insert(target.index); }
     }
 
 protected:
-    std::unordered_map<target_index, path_trie> target_paths_;
-    std::unordered_map<target_index, std::string> targets_;
+    struct filter_target {
+        target_index index;
+        path_trie paths;
+    };
+
+    // Each target appears once, with the key paths to exclude within it
+    std::vector<filter_target> targets_;
 };
 
 } // namespace ddwaf

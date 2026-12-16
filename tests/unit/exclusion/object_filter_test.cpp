@@ -18,7 +18,7 @@ TEST(TestObjectFilter, RootTarget)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
 
     auto root = object_builder_da::map({
         {"query", object_builder_da::map({{"params", "paramsvalue"}, {"uri", "uri_value"}})},
@@ -26,7 +26,7 @@ TEST(TestObjectFilter, RootTarget)
     store.insert_and_apply(root);
 
     object_filter filter;
-    filter.insert(query, "query", {});
+    filter.insert(query, {});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -42,10 +42,10 @@ TEST(TestObjectFilter, DuplicateTarget)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
 
     object_filter filter;
-    filter.insert(query, "query", {});
+    filter.insert(query, {});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -80,10 +80,10 @@ TEST(TestObjectFilter, DuplicateCachedTarget)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
 
     object_filter filter;
-    filter.insert(query, "query", {});
+    filter.insert(query, {});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -109,7 +109,7 @@ TEST(TestObjectFilter, SingleTarget)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
 
     auto root = object_builder_da::map();
     auto child = root.emplace(
@@ -118,7 +118,7 @@ TEST(TestObjectFilter, SingleTarget)
     store.insert_and_apply(root);
 
     object_filter filter;
-    filter.insert(query, "query", {"params"});
+    filter.insert(query, {"params"});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -132,10 +132,10 @@ TEST(TestObjectFilter, DuplicateSingleTarget)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
 
     object_filter filter;
-    filter.insert(query, "query", {"params"});
+    filter.insert(query, {"params"});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -170,7 +170,7 @@ TEST(TestObjectFilter, MultipleTargets)
     auto query = get_target_index("query");
     auto path_params = get_target_index("path_params");
 
-    object_store store;
+    auto store = test::make_store();
 
     auto root = object_builder_da::map();
 
@@ -187,8 +187,8 @@ TEST(TestObjectFilter, MultipleTargets)
     store.insert_and_apply(root);
 
     object_filter filter;
-    filter.insert(query, "query", {"uri"});
-    filter.insert(path_params, "path_params", {"token", "value"});
+    filter.insert(query, {"uri"});
+    filter.insert(path_params, {"token", "value"});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -204,11 +204,11 @@ TEST(TestObjectFilter, DuplicateMultipleTargets)
     auto query = get_target_index("query");
     auto path_params = get_target_index("path_params");
 
-    object_store store;
+    auto store = test::make_store();
 
     object_filter filter;
-    filter.insert(query, "query", {"uri"});
-    filter.insert(path_params, "path_params", {"token", "value"});
+    filter.insert(query, {"uri"});
+    filter.insert(path_params, {"token", "value"});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -262,7 +262,7 @@ TEST(TestObjectFilter, MissingTarget)
     get_target_index("path_params");
     auto status = get_target_index("status");
 
-    object_store store;
+    auto store = test::make_store();
 
     auto root = object_builder_da::map({
         {"query", object_builder_da::map({{"params", "paramsvalue"}, {"uri", "uri_value"}})},
@@ -273,7 +273,7 @@ TEST(TestObjectFilter, MissingTarget)
     store.insert_and_apply(root);
 
     object_filter filter;
-    filter.insert(status, "status", {"value"});
+    filter.insert(status, {"value"});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -285,7 +285,7 @@ TEST(TestObjectFilter, SingleTargetCache)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
 
     auto root = object_builder_da::map();
     auto child = root.emplace(
@@ -294,7 +294,7 @@ TEST(TestObjectFilter, SingleTargetCache)
     store.insert_and_apply(root);
 
     object_filter filter;
-    filter.insert(query, "query", {"params"});
+    filter.insert(query, {"params"});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -315,11 +315,11 @@ TEST(TestObjectFilter, MultipleTargetsCache)
     auto query = get_target_index("query");
     auto path_params = get_target_index("path_params");
 
-    object_store store;
+    auto store = test::make_store();
 
     object_filter filter;
-    filter.insert(query, "query", {"uri"});
-    filter.insert(path_params, "path_params", {"token", "value"});
+    filter.insert(query, {"uri"});
+    filter.insert(path_params, {"token", "value"});
 
     ddwaf::timer deadline{2s};
     object_filter::cache_type cache;
@@ -361,11 +361,11 @@ TEST(TestObjectFilter, SingleGlobTarget)
     auto query = get_target_index("query");
 
     object_filter filter;
-    filter.insert(query, "query", {"*"});
+    filter.insert(query, {"*"});
 
     ddwaf::timer deadline{2s};
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
         auto root = object_builder_da::map();
         auto child = root.emplace(
@@ -380,7 +380,7 @@ TEST(TestObjectFilter, SingleGlobTarget)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         auto root = object_builder_da::map();
@@ -397,7 +397,7 @@ TEST(TestObjectFilter, SingleGlobTarget)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         auto root = object_builder_da::map({{"query", owned_object{}}});
@@ -413,12 +413,12 @@ TEST(TestObjectFilter, GlobAndKeyTarget)
     auto query = get_target_index("query");
 
     object_filter filter;
-    filter.insert(query, "query", {"*"});
-    filter.insert(query, "query", {"uri"});
+    filter.insert(query, {"*"});
+    filter.insert(query, {"uri"});
 
     ddwaf::timer deadline{2s};
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         auto root = object_builder_da::map();
@@ -434,7 +434,7 @@ TEST(TestObjectFilter, GlobAndKeyTarget)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         auto root = object_builder_da::map();
@@ -451,7 +451,7 @@ TEST(TestObjectFilter, GlobAndKeyTarget)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         auto root = object_builder_da::map({{"query", owned_object{}}});
@@ -467,13 +467,13 @@ TEST(TestObjectFilter, MultipleComponentsGlobAndKeyTargets)
     auto query = get_target_index("query");
 
     object_filter filter;
-    filter.insert(query, "query", {"*", "value"});
-    filter.insert(query, "query", {"uri", "other"});
+    filter.insert(query, {"*", "value"});
+    filter.insert(query, {"uri", "other"});
 
     ddwaf::timer deadline{2s};
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         owned_object root = object_builder_da::map();
@@ -490,7 +490,7 @@ TEST(TestObjectFilter, MultipleComponentsGlobAndKeyTargets)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         owned_object root = object_builder_da::map();
@@ -508,7 +508,7 @@ TEST(TestObjectFilter, MultipleComponentsGlobAndKeyTargets)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
         owned_object root = object_builder_da::map(
             {{"query", object_builder_da::map(
@@ -522,7 +522,7 @@ TEST(TestObjectFilter, MultipleComponentsGlobAndKeyTargets)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         owned_object root =
@@ -540,12 +540,12 @@ TEST(TestObjectFilter, MultipleGlobsTargets)
     auto query = get_target_index("query");
 
     object_filter filter;
-    filter.insert(query, "query", {"*", "*", "*"});
+    filter.insert(query, {"*", "*", "*"});
 
     ddwaf::timer deadline{2s};
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         owned_object root = object_builder_da::map();
@@ -568,7 +568,7 @@ TEST(TestObjectFilter, MultipleGlobsTargets)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         auto root = object_builder_da::map({{"query",
@@ -582,7 +582,7 @@ TEST(TestObjectFilter, MultipleGlobsTargets)
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
 
         auto root = object_builder_da::map(
@@ -600,10 +600,10 @@ TEST(TestObjectFilter, MultipleComponentsMultipleGlobAndKeyTargets)
     auto query = get_target_index("query");
 
     object_filter filter;
-    filter.insert(query, "query", {"a", "b", "c"});
-    filter.insert(query, "query", {"a", "*", "d", "e"});
-    filter.insert(query, "query", {"a", "*", "e", "*"});
-    filter.insert(query, "query", {"a", "*", "f", "*", "g"});
+    filter.insert(query, {"a", "b", "c"});
+    filter.insert(query, {"a", "*", "d", "e"});
+    filter.insert(query, {"a", "*", "e", "*"});
+    filter.insert(query, {"a", "*", "f", "*", "g"});
 
     // Successful tests
     {
@@ -621,7 +621,7 @@ TEST(TestObjectFilter, MultipleComponentsMultipleGlobAndKeyTargets)
         };
 
         for (auto &[object, result] : tests) {
-            object_store store;
+            auto store = test::make_store();
             object_filter::cache_type cache;
             auto root = yaml_to_object<owned_object>(object);
             store.insert_and_apply(root);
@@ -648,7 +648,7 @@ TEST(TestObjectFilter, MultipleComponentsMultipleGlobAndKeyTargets)
         };
 
         for (auto &object : tests) {
-            object_store store;
+            auto store = test::make_store();
             object_filter::cache_type cache;
             auto root = yaml_to_object<owned_object>(object);
             store.insert_and_apply(root);
@@ -665,10 +665,10 @@ TEST(TestObjectFilter, ArrayWithGlobTargets)
     auto query = get_target_index("query");
 
     object_filter filter;
-    filter.insert(query, "query", {"a", "*", "c", "d"});
+    filter.insert(query, {"a", "*", "c", "d"});
 
     {
-        object_store store;
+        auto store = test::make_store();
         object_filter::cache_type cache;
         auto root = object_builder_da::map({{"query",
             object_builder_da::map({{"a", object_builder_da::array({object_builder_da::map({{"c",
@@ -686,14 +686,14 @@ TEST(TestObjectFilter, Timeout)
 {
     auto query = get_target_index("query");
 
-    object_store store;
+    auto store = test::make_store();
 
     auto root = object_builder_da::map(
         {{"query", object_builder_da::map({{"params", "paramsvalue"}, {"uri", "uri_value"}})}});
     store.insert_and_apply(root);
 
     object_filter filter;
-    filter.insert(query, "query", {});
+    filter.insert(query, {});
 
     ddwaf::timer deadline{0s};
     object_filter::cache_type cache;

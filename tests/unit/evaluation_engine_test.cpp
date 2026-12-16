@@ -1345,7 +1345,7 @@ TEST(TestEvaluationEngine, InputFilterExclude)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
 
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
@@ -1381,7 +1381,7 @@ TEST(TestEvaluationEngine, InputFilterExcludeSubcontext)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
 
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
@@ -1437,7 +1437,7 @@ TEST(TestEvaluationEngine, InputFilterExcludeRule)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(
@@ -1480,7 +1480,7 @@ TEST(TestEvaluationEngine, InputFilterExcludeRuleSubcontext)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(
@@ -1518,7 +1518,7 @@ TEST(TestEvaluationEngine, InputFilterMonitorRuleSubcontext)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+    obj_filter->insert(get_target_index("http.client_ip"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(rule_filter{"1", std::make_shared<expression>(),
@@ -1555,8 +1555,8 @@ TEST(TestEvaluationEngine, InputFilterExcluderRuleSubcontextAndPersistent)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
-    obj_filter->insert(get_target_index("usr.id"), "usr.id");
+    obj_filter->insert(get_target_index("http.client_ip"));
+    obj_filter->insert(get_target_index("usr.id"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(
@@ -1599,8 +1599,8 @@ TEST(TestEvaluationEngine, InputFilterMonitorRuleSubcontextAndPersistent)
         rbuilder.insert_base_rule(core_rule{"id", "name", std::move(tags), builder.build()});
 
     auto obj_filter = std::make_shared<object_filter>();
-    obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
-    obj_filter->insert(get_target_index("usr.id"), "usr.id");
+    obj_filter->insert(get_target_index("http.client_ip"));
+    obj_filter->insert(get_target_index("usr.id"));
     rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
         std::set<const core_rule *>{rule}, std::move(obj_filter)});
     rbuilder.insert_filter(rule_filter{"1", std::make_shared<expression>(),
@@ -1654,7 +1654,7 @@ TEST(TestEvaluationEngine, InputFilterWithCondition)
         builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+        obj_filter->insert(get_target_index("http.client_ip"));
 
         std::set<const core_rule *> eval_filters{rule};
         rbuilder.insert_filter(
@@ -1738,7 +1738,7 @@ TEST(TestEvaluationEngine, InputFilterWithSubcontextCondition)
         builder.end_condition<matcher::exact_match>(std::vector<std::string>{"admin"});
 
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+        obj_filter->insert(get_target_index("http.client_ip"));
 
         std::set<const core_rule *> eval_filters{rule};
         rbuilder.insert_filter(
@@ -1804,8 +1804,8 @@ TEST(TestEvaluationEngine, InputFilterMultipleRules)
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
-        obj_filter->insert(get_target_index("usr.id"), "usr.id");
+        obj_filter->insert(get_target_index("http.client_ip"));
+        obj_filter->insert(get_target_index("usr.id"));
 
         rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
             std::set<const core_rule *>{rules[0], rules[1]}, std::move(obj_filter)});
@@ -1905,7 +1905,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFilters)
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+        obj_filter->insert(get_target_index("http.client_ip"));
 
         rbuilder.insert_filter(input_filter{"1", std::make_shared<expression>(),
             std::set<const core_rule *>{rules[0]}, std::move(obj_filter)});
@@ -1913,7 +1913,7 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFilters)
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("usr.id"), "usr.id");
+        obj_filter->insert(get_target_index("usr.id"));
 
         rbuilder.insert_filter(input_filter{"2", std::make_shared<expression>(),
             std::set<const core_rule *>{rules[1]}, std::move(obj_filter)});
@@ -2033,8 +2033,8 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
-        obj_filter->insert(get_target_index("server.request.headers"), "server.request.headers");
+        obj_filter->insert(get_target_index("http.client_ip"));
+        obj_filter->insert(get_target_index("server.request.headers"));
 
         std::set<const core_rule *> eval_filters{ip_rule, cookie_rule};
         rbuilder.insert_filter(input_filter{
@@ -2043,8 +2043,8 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("usr.id"), "usr.id");
-        obj_filter->insert(get_target_index("http.client_ip"), "http.client_ip");
+        obj_filter->insert(get_target_index("usr.id"));
+        obj_filter->insert(get_target_index("http.client_ip"));
 
         std::set<const core_rule *> eval_filters{usr_rule, ip_rule};
         rbuilder.insert_filter(input_filter{
@@ -2053,8 +2053,8 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
 
     {
         auto obj_filter = std::make_shared<object_filter>();
-        obj_filter->insert(get_target_index("usr.id"), "usr.id");
-        obj_filter->insert(get_target_index("server.request.headers"), "server.request.headers");
+        obj_filter->insert(get_target_index("usr.id"));
+        obj_filter->insert(get_target_index("server.request.headers"));
 
         std::set<const core_rule *> eval_filters{usr_rule, cookie_rule};
         rbuilder.insert_filter(input_filter{
