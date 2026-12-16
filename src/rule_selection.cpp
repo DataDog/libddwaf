@@ -26,7 +26,8 @@ rule_selection::index::index(const std::array<rule_module, rule_module_count> &m
     uint32_t words = 0;
     for (std::size_t m = 0; m < modules.size(); ++m) {
         offsets_[m] = words;
-        words += (modules[m].size() + selected_rules::word_bits - 1) / selected_rules::word_bits;
+        words += (modules[m].get_rules().size() + selected_rules::word_bits - 1) /
+                 selected_rules::word_bits;
     }
     offsets_.back() = words;
 

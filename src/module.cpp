@@ -95,13 +95,13 @@ verdict_type rule_module::eval_with_collections(std::vector<rule_result> &result
 {
     verdict_type final_verdict = verdict_type::none;
     for (const auto &collection : collections_) {
-        auto &collection_cache = cache.collections[collection.name];
-        if (collection_cache.type >= collection.type) {
+        auto i = selected.next(collection.begin, collection.end);
+        if (i == collection.end) {
             continue;
         }
 
-        auto i = selected.next(collection.begin, collection.end);
-        if (i == collection.end) {
+        auto &collection_cache = cache.collections[collection.name];
+        if (collection_cache.type >= collection.type) {
             continue;
         }
 

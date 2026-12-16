@@ -88,7 +88,6 @@ public:
 
     // Rules in evaluation order, a rule's position is its bit in selected_rules
     [[nodiscard]] std::span<const core_rule *const> get_rules() const { return rules_; }
-    [[nodiscard]] std::size_t size() const { return rules_.size(); }
 
     // Evaluates, in order, the selected rules
     verdict_type eval(std::vector<rule_result> &results, object_store &store, cache_type &cache,

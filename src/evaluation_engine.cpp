@@ -45,8 +45,8 @@ namespace {
 // to by a previous evaluation.
 std::optional<target_index> set_context_event_address(object_store &store)
 {
-    static const std::string_view event_addr = "waf.context.event";
-    static auto event_addr_idx = get_target_index(event_addr);
+    static constexpr std::string_view event_addr = "waf.context.event";
+    static const target_index event_addr_idx = get_target_index(event_addr);
 
     if (store.has_target(event_addr_idx)) {
         return std::nullopt;
@@ -96,7 +96,6 @@ std::pair<bool, owned_object> evaluation_engine::eval(timer &deadline)
 
     std::vector<rule_result> all_results;
     std::size_t batches_evaluated = 0;
-    bool event_addr_added = false;
 
     // Each queued input batch is evaluated as if it were a separate eval call,
     // draining the queue one batch at a time.
@@ -114,7 +113,8 @@ std::pair<bool, owned_object> evaluation_engine::eval(timer &deadline)
             // Only the rules referencing a target registered in this batch (an
             // input or a preprocessor output) are evaluated
             const rule_selection selection{ruleset_->rule_index, store_.new_targets()};
-            const bool should_eval_filters = !selection.empty() || check_new_filter_targets();
+            const bool should_eval_rules = !selection.empty();
+            const bool should_eval_filters = should_eval_rules || check_new_filter_targets();
 
             if (should_eval_filters) {
                 // Filters need to be evaluated even if rules don't, otherwise it'll
@@ -122,19 +122,17 @@ std::pair<bool, owned_object> evaluation_engine::eval(timer &deadline)
                 // if an address is new to this run.
                 const auto &policy = eval_filters(deadline);
 
-                if (!selection.empty()) {
+                if (should_eval_rules) {
                     verdict = eval_rules(selection, policy, results, deadline);
-                    if (!event_addr_added && !results.empty()) {
-                        event_addr_added = true;
-                        // The rules referencing waf.context.event are evaluated
-                        // right away, as a later batch wouldn't select them
-                        auto event_target = set_context_event_address(store_);
-                        if (event_target.has_value() && verdict != rule_verdict::block) {
-                            const rule_selection event_selection{
-                                ruleset_->rule_index, std::array{*event_target}};
-                            if (!event_selection.empty()) {
-                                verdict = eval_rules(event_selection, policy, results, deadline);
-                            }
+                    // The rules referencing waf.context.event are evaluated
+                    // right away: the address, registered by the first event,
+                    // is only new in this batch, so no later batch would
+                    // select them
+                    if (!results.empty()) {
+                        auto event_idx = set_context_event_address(store_);
+                        if (event_idx.has_value() && verdict != rule_verdict::block) {
+                            verdict = eval_rules({ruleset_->rule_index, std::array{*event_idx}},
+                                policy, results, deadline);
                         }
                     }
                 }
@@ -262,11 +260,8 @@ exclusion_policy &evaluation_engine::eval_filters(timer &deadline)
 rule_verdict evaluation_engine::eval_rules(
     const exclusion_policy &policy, std::vector<rule_result> &results, timer &deadline)
 {
-    const rule_selection selection{ruleset_->rule_index, store_.new_targets()};
-    if (selection.empty()) {
-        return rule_verdict::none;
-    }
-    return eval_rules(selection, policy, results, deadline);
+    return eval_rules(
+        rule_selection{ruleset_->rule_index, store_.new_targets()}, policy, results, deadline);
 }
 
 rule_verdict evaluation_engine::eval_rules(const rule_selection &selection,

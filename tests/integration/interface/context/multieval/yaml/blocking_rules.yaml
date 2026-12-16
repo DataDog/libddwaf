@@ -35,3 +35,13 @@ rules:
           inputs:
             - address: value3
           regex: rule3
+  - id: on_event
+    name: on_event
+    tags:
+      type: flow4
+      category: category4
+    conditions:
+      - operator: exists
+        parameters:
+          inputs:
+            - address: waf.context.event

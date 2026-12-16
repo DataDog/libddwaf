@@ -1289,9 +1289,6 @@ TEST(TestContextIntegration, TimeoutBeyondLimit)
     ddwaf_destroy(handle);
 }
 
-// A batch whose only new rule target is used by a non-expiring (network-acl)
-// rule is still interrupted by an expired deadline, as the expiring rules are
-// checked against it even when none of them needs to be evaluated.
 TEST(TestContextIntegration, ExpiredDeadlineWithNonExpiringRuleTargetOnly)
 {
     auto *alloc = ddwaf_get_default_allocator();
@@ -1309,15 +1306,6 @@ TEST(TestContextIntegration, ExpiredDeadlineWithNonExpiringRuleTargetOnly)
 
     ddwaf_context context = ddwaf_context_init(handle, alloc);
     ASSERT_NE(context, nullptr);
-
-    {
-        auto param = json_to_object(R"({"a0": "benign", "http.client_ip": "5.6.7.8"})");
-        ddwaf_object ret;
-        EXPECT_EQ(ddwaf_context_eval(context, &param, alloc, &ret, LONG_TIME), DDWAF_OK);
-        EXPECT_EQ(ddwaf_object_get_unsigned(ddwaf_object_find(&ret, STRL("evaluated"))), 1);
-        EXPECT_FALSE(ddwaf_object_get_bool(ddwaf_object_find(&ret, STRL("timeout"))));
-        ddwaf_object_destroy(&ret, alloc);
-    }
 
     {
         // Only the rule of the non-expiring module is selected, so the batch

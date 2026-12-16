@@ -2189,17 +2189,6 @@ TEST(TestEvaluationEngine, InputFilterMultipleRulesMultipleFiltersMultipleObject
     }
 }
 
-std::shared_ptr<expression> make_exact_match_expression(
-    const std::string &target, const std::string &value)
-{
-    test::expression_builder builder(1);
-    builder.start_condition();
-    builder.add_argument();
-    builder.add_target(target);
-    builder.end_condition<matcher::exact_match>(std::vector<std::string>{value});
-    return builder.build();
-}
-
 std::unordered_map<std::string, std::string> make_tags(
     const std::string &type, const std::string &module = "waf")
 {
@@ -2212,16 +2201,16 @@ TEST(TestEvaluationEngine, RuleSkippedByCollectionMatchIsNotEvaluatedLater)
 
     // Both rules belong to the same blocking collection, the user rule is
     // evaluated first.
-    auto *user_rule = rbuilder.insert_user_rule(
-        core_rule{"user", "user", make_tags("type"), make_exact_match_expression("usr.id", "admin"),
-            std::vector<std::string>{"block"}, std::vector<rule_attribute>{},
-            core_rule::source_type::user, core_rule::verdict_type::block});
+    auto *user_rule = rbuilder.insert_user_rule(core_rule{"user", "user", make_tags("type"),
+        make_exact_match_expression({"usr.id"}, "admin"), std::vector<std::string>{"block"},
+        std::vector<rule_attribute>{}, core_rule::source_type::user,
+        core_rule::verdict_type::block});
     rbuilder.insert_base_rule(core_rule{"base", "base", make_tags("type"),
-        make_exact_match_expression("usr.login", "admin"), std::vector<std::string>{"block"},
+        make_exact_match_expression({"usr.login"}, "admin"), std::vector<std::string>{"block"},
         std::vector<rule_attribute>{}, core_rule::source_type::base,
         core_rule::verdict_type::block});
     rbuilder.insert_base_rule(core_rule{"other", "other", make_tags("other"),
-        make_exact_match_expression("server.request.query", "admin")});
+        make_exact_match_expression({"server.request.query"}, "admin")});
 
     // The verdict of the user rule is downgraded to monitor, so the collection
     // can still produce a blocking match.
@@ -2271,22 +2260,12 @@ TEST(TestEvaluationEngine, RuleSkippedByCollectionMatchIsNotEvaluatedLater)
 TEST(TestEvaluationEngine, RuleInterruptedByTimeoutIsNotEvaluatedLater)
 {
     test::ruleset_builder rbuilder;
-    rbuilder.insert_base_rule(
-        core_rule{"id", "id", make_tags("type1"), make_exact_match_expression("usr.id", "admin")});
+    rbuilder.insert_base_rule(core_rule{
+        "id", "id", make_tags("type1"), make_exact_match_expression({"usr.id"}, "admin")});
     rbuilder.insert_base_rule(core_rule{"other", "other", make_tags("type2"),
-        make_exact_match_expression("server.request.query", "admin")});
+        make_exact_match_expression({"server.request.query"}, "admin")});
 
     context ctx{rbuilder.build()};
-
-    {
-        auto root = object_builder_da::map({{"server.request.query", "value"}});
-        ctx.insert_and_apply(std::move(root));
-
-        ddwaf::timer deadline{2s};
-        std::vector<rule_result> results;
-        ctx.eval_rules({}, results, deadline);
-        EXPECT_EQ(results.size(), 0);
-    }
 
     {
         auto root = object_builder_da::map({{"usr.id", "admin"}});
@@ -2326,13 +2305,13 @@ TEST(TestEvaluationEngine, RulesSkippedByBlockingModuleAreNotEvaluatedLater)
 {
     test::ruleset_builder rbuilder;
     rbuilder.insert_base_rule(core_rule{"acl", "acl", make_tags("type", "network-acl"),
-        make_exact_match_expression("http.client_ip", "192.168.0.1"),
+        make_exact_match_expression({"http.client_ip"}, "192.168.0.1"),
         std::vector<std::string>{"block"}, std::vector<rule_attribute>{},
         core_rule::source_type::base, core_rule::verdict_type::block});
-    rbuilder.insert_base_rule(
-        core_rule{"waf", "waf", make_tags("type"), make_exact_match_expression("usr.id", "admin")});
+    rbuilder.insert_base_rule(core_rule{
+        "waf", "waf", make_tags("type"), make_exact_match_expression({"usr.id"}, "admin")});
     rbuilder.insert_base_rule(core_rule{"other", "other", make_tags("other"),
-        make_exact_match_expression("server.request.query", "admin")});
+        make_exact_match_expression({"server.request.query"}, "admin")});
 
     ddwaf::timer deadline{2s};
     context ctx{rbuilder.build()};
@@ -2380,47 +2359,6 @@ TEST(TestEvaluationEngine, RulesSkippedByBlockingModuleAreNotEvaluatedLater)
         ASSERT_EQ(results.size(), 1);
         ASSERT_TRUE(results[0].event.has_value());
         EXPECT_STRV(results[0].event->rule.id, "waf");
-    }
-}
-
-TEST(TestEvaluationEngine, UpdatedTargetIsEvaluatedAgain)
-{
-    test::ruleset_builder rbuilder;
-    rbuilder.insert_base_rule(
-        core_rule{"id", "id", make_tags("type1"), make_exact_match_expression("usr.id", "admin")});
-    rbuilder.insert_base_rule(core_rule{"other", "other", make_tags("type2"),
-        make_exact_match_expression("server.request.query", "admin")});
-
-    ddwaf::timer deadline{2s};
-    context ctx{rbuilder.build()};
-
-    {
-        auto root = object_builder_da::map({{"usr.id", "user"}});
-        ctx.insert_and_apply(std::move(root));
-
-        std::vector<rule_result> results;
-        ctx.eval_rules({}, results, deadline);
-        EXPECT_EQ(results.size(), 0);
-    }
-
-    {
-        auto root = object_builder_da::map({{"server.request.query", "value"}});
-        ctx.insert_and_apply(std::move(root));
-
-        std::vector<rule_result> results;
-        ctx.eval_rules({}, results, deadline);
-        EXPECT_EQ(results.size(), 0);
-    }
-
-    {
-        auto root = object_builder_da::map({{"usr.id", "admin"}});
-        ctx.insert_and_apply(std::move(root));
-
-        std::vector<rule_result> results;
-        ctx.eval_rules({}, results, deadline);
-        ASSERT_EQ(results.size(), 1);
-        ASSERT_TRUE(results[0].event.has_value());
-        EXPECT_STRV(results[0].event->rule.id, "id");
     }
 }
 

@@ -28,8 +28,7 @@ namespace ddwaf {
 //
 // A rule is identified by its module and its position within the module (the
 // index into rule_module::get_rules(), in evaluation order). Each module's
-// selected rules are a bitset over those positions: bit i of word w selects
-// position w * 64 + i.
+// selected rules are a bitset over those positions (see selected_rules).
 //
 // At build time, rule_selection::index maps each target to the bits it sets,
 // as word masks. At each batch, a rule_selection ORs in the masks of the
@@ -50,9 +49,6 @@ namespace ddwaf {
 //   A batch registering only server.db.statement selects rasp rule 1:
 //
 //     selection.add(server.db.statement)   rasp: 0b00010   waf: none
-//     module_rules(rasp).next(0, 5) == 1  --> evaluate rasp rule 1
-//     module_rules(rasp).next(2, 5) == 5  --> no more rasp rules
-//     module_rules(waf).next(0, 70) == 70 --> no waf rule
 
 // The rules selected for evaluation, as one bitset per module
 class rule_selection {
