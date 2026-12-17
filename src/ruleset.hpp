@@ -76,24 +76,40 @@ struct ruleset {
         if (root_addresses.empty()) {
             std::unordered_set<target_index> known_targets;
             for (const auto &[index, str] : rule_addresses) {
+                if (is_context_address(str)) {
+                    // Context addresses are provided at build time, never at request time
+                    continue;
+                }
                 const auto &[it, res] = known_targets.emplace(index);
                 if (res) {
                     root_addresses.emplace_back(str.c_str());
                 }
             }
             for (const auto &[index, str] : filter_addresses) {
+                if (is_context_address(str)) {
+                    // Context addresses are provided at build time, never at request time
+                    continue;
+                }
                 const auto &[it, res] = known_targets.emplace(index);
                 if (res) {
                     root_addresses.emplace_back(str.c_str());
                 }
             }
             for (const auto &[index, str] : preprocessor_addresses) {
+                if (is_context_address(str)) {
+                    // Context addresses are provided at build time, never at request time
+                    continue;
+                }
                 const auto &[it, res] = known_targets.emplace(index);
                 if (res) {
                     root_addresses.emplace_back(str.c_str());
                 }
             }
             for (const auto &[index, str] : postprocessor_addresses) {
+                if (is_context_address(str)) {
+                    // Context addresses are provided at build time, never at request time
+                    continue;
+                }
                 const auto &[it, res] = known_targets.emplace(index);
                 if (res) {
                     root_addresses.emplace_back(str.c_str());
