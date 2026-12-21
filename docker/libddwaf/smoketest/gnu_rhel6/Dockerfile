@@ -5,7 +5,7 @@ ARG ARCH
 COPY packages/ /packages
 COPY smoketest /smoketest
 
-RUN yum -y install gcc cmake make
+RUN yum -y install gcc cmake make strace
 
 RUN tar -kxf packages/libddwaf-*-${ARCH}-linux-*.tar.gz --strip-components=1
 RUN ln -s /lib/libddwaf.* /lib64/
@@ -22,10 +22,10 @@ RUN gcc -shared -fPIC -o /count_posix_memalign.so /count_posix_memalign.c -ldl &
 RUN mkdir build_static && cd build_static && \
     cmake -DCMAKE_C_FLAGS="-I/include" \
           -DLIBDDWAF_SMOKE_LINK_STATIC=ON /smoketest && \
-    make && ./smoketest && /check_aligned_alloc
+    make && /smoketest/no_clock_syscall.sh ./smoketest && /check_aligned_alloc
 
 RUN mkdir build_shared && cd build_shared && \
     cmake -DCMAKE_C_FLAGS="-I/include" \
           -DLIBDDWAF_SMOKE_LINK_STATIC=OFF /smoketest && \
-    make && ./smoketest && /check_aligned_alloc
+    make && /smoketest/no_clock_syscall.sh ./smoketest && /check_aligned_alloc
 
