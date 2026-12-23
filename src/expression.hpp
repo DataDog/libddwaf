@@ -9,10 +9,10 @@
 #include <cstddef>
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "address_bitset.hpp"
 #include "clock.hpp"
 #include "condition/base.hpp"
 #include "context_allocator.hpp"
@@ -39,7 +39,7 @@ public:
     bool eval(cache_type &cache, const object_store &store, const object_set_ref &objects_excluded,
         const matcher_mapper &dynamic_matchers, ddwaf::timer &deadline) const;
 
-    void get_addresses(std::unordered_map<target_index, std::string> &addresses) const
+    void get_addresses(address_bitset &addresses) const
     {
         for (const auto &cond : conditions_) { cond->get_addresses(addresses); }
     }

@@ -4,6 +4,7 @@
 // This product includes software developed at Datadog
 // (https://www.datadoghq.com/). Copyright 2022 Datadog, Inc.
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -157,6 +158,11 @@ int main(int argc, char *argv[])
             uint32_t addrs_len;
             const auto *const addrs = ddwaf_known_addresses(handle, &addrs_len);
             std::vector<std::string_view> addresses{addrs, addrs + static_cast<size_t>(addrs_len)};
+            // The generator draws the value of each address, in order, from a seeded
+            // RNG, so the order determines which value each address gets. Sort them, as
+            // the library reports them in an unspecified order, which may change between
+            // versions, and their benchmarks would then run on different inputs.
+            std::ranges::sort(addresses);
 
             benchmark::runner runner(std::move(name), s);
 

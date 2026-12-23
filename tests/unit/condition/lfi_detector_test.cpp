@@ -38,7 +38,7 @@ TEST(TestLFIDetector, MatchBasicUnix)
         auto root =
             object_builder_da::map({{"server.io.fs.file", path}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -100,7 +100,7 @@ TEST(TestLFIDetector, MatchBasicWindows)
         auto root =
             object_builder_da::map({{"server.io.fs.file", path}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -128,7 +128,7 @@ TEST(TestLFIDetector, MatchWithKeyPath)
         R"({server.io.fs.file: documents/../etc/passwd,
         server.request.query: {array: [ {map: ../etc/passwd}]}})");
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -151,7 +151,7 @@ TEST(TestLFIDetector, PartialSubcontextMatch)
 {
     lfi_detector cond{{gen_param_def("server.io.fs.file", "server.request.query")}};
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
     {
         auto root =
             object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/passwd"}});
@@ -198,7 +198,7 @@ TEST(TestLFIDetector, NoMatchUnix)
         auto root =
             object_builder_da::map({{"server.io.fs.file", path}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -235,7 +235,7 @@ TEST(TestLFIDetector, NoMatchWindows)
         auto root =
             object_builder_da::map({{"server.io.fs.file", path}, {"server.request.query", input}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -257,7 +257,7 @@ TEST(TestLFIDetector, NoMatchExcludedPath)
 
     std::unordered_set<object_cache_key> exclusion{params_map.at(0)};
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -275,7 +275,7 @@ TEST(TestLFIDetector, NoMatchExcludedAddress)
 
     std::unordered_set<object_cache_key> exclusion{root.at(1)};
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -293,7 +293,7 @@ TEST(TestLFIDetector, Timeout)
 
     std::unordered_set<object_cache_key> exclusion{root.at(1)};
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{0s};
@@ -310,7 +310,7 @@ TEST(TestLFIDetector, NoParams)
         {"server.io.fs.file", "/var/www/html/../../../etc/passwd"},
     });
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{0s};
@@ -339,7 +339,7 @@ TEST(TestLFIDetector, NoMatchWithoutTransformer)
     auto root = object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/passwd"},
         {"server.request.query", "..%2F..%2F..%2Fetc%2Fpasswd"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -356,7 +356,7 @@ TEST(TestLFIDetector, MatchWithTransformer)
     auto root = object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/passwd"},
         {"server.request.query", "..%2F..%2F..%2Fetc%2Fpasswd"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -382,7 +382,7 @@ TEST(TestLFIDetector, MatchWithMultipleTransformers)
     auto root = object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/passwd"},
         {"server.request.query", "Li4lMkYuLiUyRi4uJTJGZXRjJTJGcGFzc3dk"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -403,7 +403,7 @@ TEST(TestLFIDetector, MatchWithUnappliedTransformer)
     auto root = object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/passwd"},
         {"server.request.query", "../../../etc/passwd"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -426,7 +426,7 @@ TEST(TestLFIDetector, MatchWithTransformerWithinContainer)
                 {"server.request.query",
                     object_builder_da::map({{"file", "..%2F..%2F..%2Fetc%2Fpasswd"}})}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -445,7 +445,7 @@ TEST(TestLFIDetector, MatchWithTransformerWithinContainer)
                 {"server.request.query",
                     object_builder_da::map({{"..%2F..%2F..%2Fetc%2Fpasswd", "value"}})}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -478,7 +478,7 @@ TEST(TestLFIDetector, TransformersArePerTarget)
                 {"server.request.query", "..%2F..%2F..%2Fetc%2Fpasswd"},
                 {"server.request.body", "..%2F..%2F..%2Fetc%2Fpasswd"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -496,7 +496,7 @@ TEST(TestLFIDetector, TransformersArePerTarget)
             object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/passwd"},
                 {"server.request.body", "..%2F..%2F..%2Fetc%2Fpasswd"}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -520,7 +520,7 @@ TEST(TestLFIDetector, ResourceNotTransformed)
         object_builder_da::map({{"server.io.fs.file", "%2Fvar%2Fwww%2F..%2F..%2Fetc%2Fpasswd"},
             {"server.request.query", "../../etc/passwd"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -540,7 +540,7 @@ TEST(TestLFIDetector, NoMatchOnUntransformedParameter)
     auto root = object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/PASSWD"},
         {"server.request.query", "../../../etc/PASSWD"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -560,7 +560,7 @@ TEST(TestLFIDetector, NoMatchOnEmptyTransformedParameter)
     auto root = object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/passwd"},
         {"server.request.query", nulls}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -581,7 +581,7 @@ TEST(TestLFIDetector, TimeoutWithNonStringParams)
     auto array = root.emplace("server.request.query", object_builder_da::array());
     for (unsigned i = 0; i < 1024; ++i) { array.emplace_back(owned_object::make_signed(i)); }
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{0s};
@@ -599,7 +599,7 @@ TEST(TestLFIDetector, CommentOnlyTransformedParameter)
     auto root = object_builder_da::map({{"server.io.fs.file", "/var/www/html/../../../etc/passwd"},
         {"server.request.query", "#"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};

@@ -35,13 +35,13 @@ TEST(TestArgumentRetriever, UnaryArgumentWithTransformers)
 {
     auto root = object_builder_da::map({{"input", "value"}});
 
-    object_store store;
-    store.insert_and_apply(std::move(root));
-
     const condition_target target{.name = "input",
         .index = get_target_index("input"),
         .key_path = {},
         .transformers = {transformer_id::lowercase, transformer_id::url_decode}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(root));
 
     auto arg = argument_retriever<unary_argument<std::string_view>>::retrieve(store, {}, target);
     ASSERT_TRUE(arg.has_value());
@@ -57,10 +57,10 @@ TEST(TestArgumentRetriever, UnaryArgumentWithoutTransformers)
 {
     auto root = object_builder_da::map({{"input", "value"}});
 
-    object_store store;
-    store.insert_and_apply(std::move(root));
-
     const condition_target target{.name = "input", .index = get_target_index("input")};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(root));
 
     auto arg = argument_retriever<unary_argument<std::string_view>>::retrieve(store, {}, target);
     ASSERT_TRUE(arg.has_value());
@@ -75,11 +75,11 @@ TEST(TestArgumentRetriever, UnaryArgumentTargetWithoutTransformerSupport)
 {
     auto root = object_builder_da::map({{"input", "value"}});
 
-    object_store store;
-    store.insert_and_apply(std::move(root));
-
     const processor_target target{
         .index = get_target_index("input"), .name = "input", .key_path = {}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(root));
 
     auto arg = argument_retriever<unary_argument<std::string_view>>::retrieve(store, {}, target);
     ASSERT_TRUE(arg.has_value());
@@ -93,13 +93,13 @@ TEST(TestArgumentRetriever, OptionalArgumentWithTransformers)
 {
     auto root = object_builder_da::map({{"input", "value"}});
 
-    object_store store;
-    store.insert_and_apply(std::move(root));
-
     const condition_target target{.name = "input",
         .index = get_target_index("input"),
         .key_path = {},
         .transformers = {transformer_id::lowercase}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(root));
 
     auto arg = argument_retriever<optional_argument<std::string_view>>::retrieve(store, {}, target);
     ASSERT_TRUE(arg.has_value());
@@ -114,9 +114,6 @@ TEST(TestArgumentRetriever, VariadicArgumentWithTransformers)
     auto root =
         object_builder_da::map({{"input", "value"}, {"other", "value"}, {"another", "value"}});
 
-    object_store store;
-    store.insert_and_apply(std::move(root));
-
     const std::vector<condition_target> targets{
         {.name = "input",
             .index = get_target_index("input"),
@@ -128,6 +125,9 @@ TEST(TestArgumentRetriever, VariadicArgumentWithTransformers)
             .key_path = {},
             .transformers = {transformer_id::url_decode, transformer_id::base64_decode}},
     };
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(root));
 
     auto args =
         argument_retriever<variadic_argument<std::string_view>>::retrieve(store, {}, targets);

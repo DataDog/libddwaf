@@ -26,7 +26,7 @@ TEST(TestExpression, SimpleMatch)
 
     auto root = object_builder_da::map({{"server.request.query", "value"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -57,7 +57,7 @@ TEST(TestExpression, SimpleNegatedMatch)
 
     auto root = object_builder_da::map({{"server.request.query", "val"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -87,7 +87,7 @@ TEST(TestExpression, MultiInputMatchOnSecondEval)
 
     auto expr = builder.build();
 
-    object_store store;
+    auto store = test::make_store();
     expression::cache_type cache;
 
     {
@@ -135,7 +135,7 @@ TEST(TestExpression, DuplicateInput)
     auto expr = builder.build();
 
     expression::cache_type cache;
-    object_store store;
+    auto store = test::make_store();
 
     {
         defer cleanup{[&]() { store.clear_latest_batch(); }};
@@ -172,7 +172,7 @@ TEST(TestExpression, MatchDuplicateInputNoCache)
 
     auto expr = builder.build();
 
-    object_store store;
+    auto store = test::make_store();
     {
         defer cleanup{[&]() { store.clear_latest_batch(); }};
 
@@ -226,7 +226,7 @@ TEST(TestExpression, TwoConditionsSingleInputNoMatch)
     auto expr = builder.build();
 
     expression::cache_type cache;
-    object_store store;
+    auto store = test::make_store();
 
     {
         defer cleanup{[&]() { store.clear_latest_batch(); }};
@@ -270,7 +270,7 @@ TEST(TestExpression, TwoConditionsSingleInputMatch)
 
     auto root = object_builder_da::map({{"server.request.query", "value"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -294,7 +294,7 @@ TEST(TestExpression, TwoConditionsMultiInputSingleEvalMatch)
 
     auto expr = builder.build();
 
-    object_store store;
+    auto store = test::make_store();
     expression::cache_type cache;
 
     auto root = object_builder_da::map(
@@ -322,7 +322,7 @@ TEST(TestExpression, TwoConditionsMultiInputMultiEvalMatch)
 
     auto expr = builder.build();
 
-    object_store store;
+    auto store = test::make_store();
     expression::cache_type cache;
 
     {
@@ -363,7 +363,7 @@ TEST(TestExpression, MatchWithKeyPath)
     auto root = object_builder_da::map(
         {{"server.request.query", object_builder_da::map({{"key", "value"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -392,7 +392,7 @@ TEST(TestExpression, MatchWithTransformer)
 
     auto root = object_builder_da::map({{"server.request.query", "VALUE"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -421,7 +421,7 @@ TEST(TestExpression, MatchWithMultipleTransformers)
 
     auto root = object_builder_da::map({{"server.request.query", "    VALUE    "}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -450,7 +450,7 @@ TEST(TestExpression, MatchOnKeys)
     auto root = object_builder_da::map(
         {{"server.request.query", object_builder_da::map({{"value", "1729"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -480,7 +480,7 @@ TEST(TestExpression, MatchOnKeysWithTransformer)
     auto root = object_builder_da::map(
         {{"server.request.query", object_builder_da::map({{"VALUE", "1729"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -509,11 +509,12 @@ TEST(TestExpression, ExcludeInput)
 
     auto root = object_builder_da::map({{"server.request.query", "value"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
-    std::unordered_set<object_cache_key> excluded_objects{store.get_target("server.request.query")};
+    std::unordered_set<object_cache_key> excluded_objects{
+        test::get_target(store, "server.request.query")};
 
     expression::cache_type cache;
     EXPECT_FALSE(expr->eval(cache, store, excluded_objects, {}, deadline));
@@ -531,11 +532,12 @@ TEST(TestExpression, ExcludeKeyPath)
     auto root = object_builder_da::map(
         {{"server.request.query", object_builder_da::map({{"key", "value"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
-    std::unordered_set<object_cache_key> excluded_objects{store.get_target("server.request.query")};
+    std::unordered_set<object_cache_key> excluded_objects{
+        test::get_target(store, "server.request.query")};
 
     expression::cache_type cache;
     EXPECT_FALSE(expr->eval(cache, store, excluded_objects, {}, deadline));

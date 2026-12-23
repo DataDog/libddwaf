@@ -12,10 +12,13 @@
 #include <variant>
 #include <vector>
 
+#include "address_bitset.hpp"
+#include "address_registry.hpp"
 #include "condition/base.hpp"
 #include "configuration/common/common.hpp"
 #include "configuration/common/configuration.hpp"
 #include "configuration/common/configuration_collector.hpp"
+#include "configuration/common/context_event.hpp"
 #include "configuration/common/expression_parser.hpp"
 #include "configuration/common/parser_exception.hpp"
 #include "configuration/common/raw_configuration.hpp"
@@ -27,7 +30,6 @@
 #include "rule.hpp"
 #include "ruleset_info.hpp"
 #include "semver.hpp"
-#include "target_address.hpp"
 #include "transformer/base.hpp"
 #include "version.hpp"
 
@@ -35,7 +37,8 @@ namespace ddwaf {
 
 namespace {
 
-rule_spec parse_rule(raw_configuration::map &rule, core_rule::source_type source)
+rule_spec parse_rule(
+    raw_configuration::map &rule, core_rule::source_type source, address_registry &registry)
 {
     std::vector<transformer_id> rule_transformers;
     auto data_source = ddwaf::data_source::values;
@@ -47,7 +50,7 @@ rule_spec parse_rule(raw_configuration::map &rule, core_rule::source_type source
     rule_transformers = parse_transformers(transformers, data_source);
 
     auto conditions_array = at<raw_configuration::vector>(rule, "conditions");
-    auto expr = parse_expression(conditions_array, data_source, rule_transformers);
+    auto expr = parse_expression(conditions_array, data_source, rule_transformers, registry);
     if (expr->empty()) {
         // This is likely unreachable
         throw ddwaf::parsing_error("rule has no valid conditions");
@@ -108,7 +111,7 @@ rule_spec parse_rule(raw_configuration::map &rule, core_rule::source_type source
         } else {
             auto address = at<std::string_view>(value_or_target_map, "address");
             attr_spec.value_or_target = rule_attribute::input_target{.name = std::string{address},
-                .index = get_target_index(address),
+                .index = registry.register_address(address),
                 .key_path = at<std::vector<std::variant<std::string, int64_t>>>(
                     value_or_target_map, "key_path", {})};
         }
@@ -151,13 +154,24 @@ void parse_rules(const raw_configuration::vector &rule_array, configuration_coll
                 continue;
             }
 
-            auto rule = parse_rule(node, source);
+            auto rule = parse_rule(node, source, cfg.registry());
             if (!contains(rule.flags, rule_flags::generate_event) && rule.attributes.empty()) {
                 DDWAF_WARN("Rule generates no events or attributes: {}", id);
                 info.add_failed(
                     id, parser_error_severity::error, "rule generates no events or attributes");
                 continue;
             }
+
+            address_bitset addresses;
+            rule.expr->get_addresses(addresses);
+            for (const auto &attr : rule.attributes) {
+                if (const auto *input =
+                        std::get_if<rule_attribute::input_target>(&attr.value_or_target);
+                    input != nullptr) {
+                    addresses.set(input->index);
+                }
+            }
+            warn_if_context_event(addresses, "Rule", id);
 
             DDWAF_DEBUG("Parsed rule {}", id);
             info.add_loaded(id);

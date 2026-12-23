@@ -21,7 +21,7 @@ TEST(TestRuleFilterParser, ParseEmptyFilter)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -81,7 +81,7 @@ TEST(TestRuleFilterParser, ParseFilterWithoutID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -142,7 +142,7 @@ TEST(TestRuleFilterParser, ParseDuplicateUnconditional)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -188,7 +188,7 @@ TEST(TestRuleFilterParser, ParseUnconditionalTargetID)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -237,7 +237,7 @@ TEST(TestRuleFilterParser, ParseUnconditionalTargetTags)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -288,7 +288,7 @@ TEST(TestRuleFilterParser, ParseUnconditionalTargetPriority)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -337,7 +337,7 @@ TEST(TestRuleFilterParser, ParseUnconditionalMultipleTargets)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -397,7 +397,7 @@ TEST(TestRuleFilterParser, ParseMultipleUnconditional)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -466,7 +466,7 @@ TEST(TestRuleFilterParser, ParseDuplicateConditional)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -488,7 +488,7 @@ TEST(TestRuleFilterParser, ParseConditionalSingleCondition)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -537,7 +537,7 @@ TEST(TestRuleFilterParser, ParseConditionalGlobal)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -582,7 +582,7 @@ TEST(TestRuleFilterParser, ParseConditionalMultipleConditions)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -632,7 +632,7 @@ TEST(TestRuleFilterParser, ParseOnMatchMonitor)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -675,7 +675,7 @@ TEST(TestRuleFilterParser, ParseOnMatchBypass)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -718,7 +718,7 @@ TEST(TestRuleFilterParser, ParseCustomOnMatch)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -762,7 +762,7 @@ TEST(TestRuleFilterParser, ParseInvalidOnMatch)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -823,7 +823,7 @@ TEST(TestRuleFilterParser, IncompatibleMinVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -881,7 +881,7 @@ TEST(TestRuleFilterParser, IncompatibleMaxVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);
@@ -939,7 +939,7 @@ TEST(TestRuleFilterParser, CompatibleVersion)
 
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
     auto filters_array = static_cast<raw_configuration::vector>(raw_configuration(object));
     parse_filters(filters_array, collector, section);

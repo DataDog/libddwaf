@@ -19,7 +19,7 @@ TEST(TestUserRuleParser, ParseRule)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -91,7 +91,7 @@ TEST(TestUserRuleParser, ParseOutputRule)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -164,7 +164,7 @@ TEST(TestUserRuleParser, ParseComboRule)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -237,7 +237,7 @@ TEST(TestUserRuleParser, ParseRuleWithoutType)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -299,7 +299,7 @@ TEST(TestUserRuleParser, ParseRuleWithoutConditions)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -364,7 +364,7 @@ TEST(TestUserRuleParser, ParseRuleInvalidTransformer)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -429,7 +429,7 @@ TEST(TestUserRuleParser, ParseRuleWithoutID)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -491,7 +491,7 @@ TEST(TestUserRuleParser, ParseMultipleRules)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -559,7 +559,7 @@ TEST(TestUserRuleParser, ParseMultipleRulesOneInvalid)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -633,7 +633,7 @@ TEST(TestUserRuleParser, ParseMultipleRulesOneDuplicate)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -692,7 +692,7 @@ TEST(TestUserRuleParser, NegatedMatcherTooManyParameters)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -756,7 +756,7 @@ TEST(TestUserRuleParser, SupportedVersionedOperator)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -797,7 +797,7 @@ TEST(TestUserRuleParser, UnsupportedVersionedOperator)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -858,7 +858,7 @@ TEST(TestUserRuleParser, IncompatibleMinVersion)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -919,7 +919,7 @@ TEST(TestUserRuleParser, IncompatibleMaxVersion)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -980,7 +980,7 @@ TEST(TestUserRuleParser, CompatibleVersion)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -1022,7 +1022,7 @@ TEST(TestUserRuleParser, InconsequentialRule)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(
@@ -1083,7 +1083,7 @@ TEST(TestUserRuleParser, InvalidOutputType)
 {
     configuration_spec cfg;
     configuration_change_spec change;
-    configuration_collector collector{change, cfg};
+    configuration_collector collector{change, cfg, test::global_address_registry()};
     ruleset_info::section_info section;
 
     auto rule_object = yaml_to_object<owned_object>(

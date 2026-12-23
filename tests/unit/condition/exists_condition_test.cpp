@@ -26,7 +26,7 @@ TEST(TestExistsCondition, AddressAvailable)
 
     auto root = object_builder_da::map({{"server.request.uri_raw", owned_object{}}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -45,7 +45,7 @@ TEST(TestExistsCondition, KeyPathAvailable)
             {{"path", object_builder_da::map(
                           {{"to", object_builder_da::map({{"object", owned_object{}}})}})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -59,7 +59,7 @@ TEST(TestExistsCondition, AddressNotAvaialble)
 
     auto root = object_builder_da::map({{"server.request.query", owned_object{}}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -76,7 +76,7 @@ TEST(TestExistsCondition, KeyPathNotAvailable)
     auto root = object_builder_da::map({{"server.request.uri_raw",
         object_builder_da::map({{"path", object_builder_da::map({{"to", owned_object{}}})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -93,7 +93,7 @@ TEST(TestExistsCondition, KeyPathPositiveIndexOnArray)
     auto root = object_builder_da::map({{"server.request.uri_raw",
         object_builder_da::map({{"path", object_builder_da::array({"item"})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -110,7 +110,7 @@ TEST(TestExistsCondition, KeyPathNegativeIndexOnArray)
     auto root = object_builder_da::map({{"server.request.uri_raw",
         object_builder_da::map({{"path", object_builder_da::array({"item"})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -127,7 +127,7 @@ TEST(TestExistsCondition, KeyPathIndexOnNonArray)
     auto root = object_builder_da::map(
         {{"server.request.uri_raw", object_builder_da::map({{"path", owned_object{}}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -147,7 +147,7 @@ TEST(TestExistsCondition, KeyPathAvailableButExcluded)
                           {{"to", object_builder_da::map({{"object", owned_object{}}})}})}})}});
 
     std::unordered_set<object_cache_key> excluded = {root.at(0)};
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -167,7 +167,7 @@ TEST(TestExistsCondition, MultipleAddresses)
     auto validate_address = [&](const std::string &address, bool expected = true) {
         auto root = object_builder_da::map({{address, owned_object{}}});
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -201,7 +201,7 @@ TEST(TestExistsCondition, MultipleAddressesAndKeyPaths)
             map = map.emplace(*it, object_builder_da::map());
         }
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -232,7 +232,7 @@ TEST(TestNegatedExistsCondition, KeyPathAvailable)
             {{"path", object_builder_da::map(
                           {{"to", object_builder_da::map({{"object", owned_object{}}})}})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -249,7 +249,7 @@ TEST(TestNegativeExistsCondition, KeyPathAvailablePositiveIndexOnArray)
     auto root = object_builder_da::map({{"server.request.uri_raw",
         object_builder_da::map({{"path", object_builder_da::array({"item"})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -266,7 +266,7 @@ TEST(TestNegativeExistsCondition, KeyPathAvailableNegativeIndexOnArray)
     auto root = object_builder_da::map({{"server.request.uri_raw",
         object_builder_da::map({{"path", object_builder_da::array({"item"})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -283,7 +283,7 @@ TEST(TestNegativeExistsCondition, KeyPathUnvailablePositiveIndexOnArray)
     auto root = object_builder_da::map({{"server.request.uri_raw",
         object_builder_da::map({{"path", object_builder_da::array({})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -300,7 +300,7 @@ TEST(TestNegativeExistsCondition, KeyPathUnvailableNegativeIndexOnArray)
     auto root = object_builder_da::map({{"server.request.uri_raw",
         object_builder_da::map({{"path", object_builder_da::array({})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -316,7 +316,7 @@ TEST(TestNegatedExistsCondition, KeyPathNotAvailable)
 
     auto root = object_builder_da::map({{"server.request.uri_raw",
         object_builder_da::map({{"path", object_builder_da::map({{"to", owned_object{}}})}})}});
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};
@@ -337,7 +337,7 @@ TEST(TestNegatedExistsCondition, KeyPathAvailableButExcluded)
 
     std::unordered_set<object_cache_key> excluded = {root.at(0)};
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(std::move(root));
 
     ddwaf::timer deadline{2s};

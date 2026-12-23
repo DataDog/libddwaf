@@ -52,8 +52,6 @@ TEST(TestStructuredProcessor, AllParametersAvailable)
     auto input_map = object_builder_da::map(
         {{"unary_address", "unary_string"}, {"optional_address", "optional_string"},
             {"variadic_address_1", 1U}, {"variadic_address_2", 1U}});
-    object_store store;
-    store.insert_and_apply(input_map);
 
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("unary_address"),
@@ -71,6 +69,9 @@ TEST(TestStructuredProcessor, AllParametersAvailable)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(input_map);
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
 
@@ -101,9 +102,6 @@ TEST(TestStructuredProcessor, OptionalParametersNotAvailable)
     auto input_map = object_builder_da::map({{"unary_address", "unary_string"},
         {"variadic_address_1", 1U}, {"variadic_address_2", 1U}});
 
-    object_store store;
-    store.insert_and_apply(input_map);
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("unary_address"),
                         .name = "unary_address",
@@ -120,6 +118,9 @@ TEST(TestStructuredProcessor, OptionalParametersNotAvailable)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(input_map);
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
 
@@ -148,9 +149,6 @@ TEST(TestStructuredProcessor, RequiredParameterNotAvailable)
     auto input_map = object_builder_da::map({{"optional_address", "optional_string"},
         {"variadic_address_1", 1U}, {"variadic_address_2", 1U}});
 
-    object_store store;
-    store.insert_and_apply(input_map);
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("unary_address"),
                         .name = "unary_address",
@@ -167,6 +165,9 @@ TEST(TestStructuredProcessor, RequiredParameterNotAvailable)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(input_map);
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
 
@@ -192,9 +193,6 @@ TEST(TestStructuredProcessor, NoVariadocParametersAvailable)
         {"optional_address", "optional_string"},
     });
 
-    object_store store;
-    store.insert_and_apply(input_map);
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("unary_address"),
                         .name = "unary_address",
@@ -211,6 +209,9 @@ TEST(TestStructuredProcessor, NoVariadocParametersAvailable)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(input_map);
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
 

@@ -49,8 +49,6 @@ TEST(TestProcessor, SingleMappingOutputNoEvalUnconditional)
     owned_object output = test::ddwaf_object_da::make_string("output_string");
 
     auto input_map = object_builder_da::map({{"input_address", "input_string"}});
-    object_store store;
-    store.insert_and_apply(input_map);
 
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
@@ -59,6 +57,9 @@ TEST(TestProcessor, SingleMappingOutputNoEvalUnconditional)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(input_map);
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
 
@@ -90,9 +91,6 @@ TEST(TestProcessor, MultiMappingOutputNoEvalUnconditional)
     auto input_map = object_builder_da::map(
         {{"input_address", "first_input_string"}, {"input_address.second", "second_input_string"}});
 
-    object_store store;
-    store.insert_and_apply(input_map);
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -106,6 +104,9 @@ TEST(TestProcessor, MultiMappingOutputNoEvalUnconditional)
             .output = {.index = get_target_index("output_address.second"),
                 .name = "output_address.second",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(input_map);
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -133,6 +134,50 @@ TEST(TestProcessor, MultiMappingOutputNoEvalUnconditional)
     }
 }
 
+TEST(TestProcessor, MappingsSharingOutputGenerateItOnce)
+{
+    auto *alloc = memory::get_default_resource();
+
+    owned_object output = test::ddwaf_object_da::make_string("output_string");
+
+    auto input_map = object_builder_da::map(
+        {{"input_address", "first_input_string"}, {"input_address.second", "second_input_string"}});
+
+    std::vector<processor_mapping> mappings{
+        {.inputs = {{{{.index = get_target_index("input_address"),
+             .name = "input_address",
+             .key_path = {}}}}},
+            .output = {.index = get_target_index("output_address"),
+                .name = "output_address",
+                .key_path = {}}},
+        {.inputs = {{{{.index = get_target_index("input_address.second"),
+             .name = "input_address.second",
+             .key_path = {}}}}},
+            .output = {.index = get_target_index("output_address"),
+                .name = "output_address",
+                .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(input_map);
+
+    // The output only goes to the collector, so it's never in the store
+    mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
+
+    EXPECT_CALL(proc, eval_impl(_, _, _, _))
+        .WillOnce(Return(ByMove(owned_object(std::move(output)))));
+
+    processor_cache cache;
+    timer deadline{2s};
+
+    attribute_collector collector;
+    proc.eval(store, collector, cache, alloc, deadline);
+    proc.eval(store, collector, cache, alloc, deadline);
+
+    auto attributes = collector.get_available_attributes_and_reset();
+    EXPECT_EQ(attributes.size(), 1);
+    EXPECT_FALSE(store.has_target(get_target_index("output_address")));
+}
+
 TEST(TestProcessor, SingleMappingOutputNoEvalConditionalTrue)
 {
     auto *alloc = memory::get_default_resource();
@@ -141,9 +186,6 @@ TEST(TestProcessor, SingleMappingOutputNoEvalConditionalTrue)
 
     auto input_map =
         object_builder_da::map({{"input_address", "input_string"}, {"enabled?", true}});
-
-    object_store store;
-    store.insert_and_apply(input_map);
 
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
@@ -158,6 +200,9 @@ TEST(TestProcessor, SingleMappingOutputNoEvalConditionalTrue)
     builder.add_argument();
     builder.add_target("enabled?");
     builder.end_condition<matcher::equals<bool>>(true);
+
+    auto store = test::make_store();
+    store.insert_and_apply(input_map);
 
     mock::processor proc{"id", builder.build(), std::move(mappings), false, true};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -186,9 +231,6 @@ TEST(TestProcessor, SingleMappingOutputNoEvalConditionalCached)
 
     auto input_map = object_builder_da::map({{"enabled?", true}});
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -202,6 +244,9 @@ TEST(TestProcessor, SingleMappingOutputNoEvalConditionalCached)
     builder.add_argument();
     builder.add_target("enabled?");
     builder.end_condition<matcher::equals<bool>>(true);
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
 
     mock::processor proc{"id", builder.build(), std::move(mappings), false, true};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -242,9 +287,6 @@ TEST(TestProcessor, SingleMappingOutputNoEvalConditionalFalse)
     auto input_map =
         object_builder_da::map({{"input_address", "input_string"}, {"enabled?", false}});
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -258,6 +300,9 @@ TEST(TestProcessor, SingleMappingOutputNoEvalConditionalFalse)
     builder.add_argument();
     builder.add_target("enabled?");
     builder.end_condition<matcher::equals<bool>>(true);
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
 
     mock::processor proc{"id", builder.build(), std::move(mappings), false, true};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -282,9 +327,6 @@ TEST(TestProcessor, SingleMappingNoOutputEvalUnconditional)
         {"input_address", "input_string"},
     });
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -292,6 +334,9 @@ TEST(TestProcessor, SingleMappingNoOutputEvalUnconditional)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), true, false};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -305,7 +350,7 @@ TEST(TestProcessor, SingleMappingNoOutputEvalUnconditional)
     owned_object attributes = owned_object{};
 
     {
-        auto obtained = store.get_target("output_address");
+        auto obtained = test::get_target(store, "output_address");
         EXPECT_FALSE(obtained.has_value());
     }
 
@@ -313,7 +358,7 @@ TEST(TestProcessor, SingleMappingNoOutputEvalUnconditional)
     proc.eval(store, collector, cache, alloc, deadline);
 
     {
-        auto obtained = store.get_target("output_address");
+        auto obtained = test::get_target(store, "output_address");
         EXPECT_TRUE(obtained.has_value());
         EXPECT_STRV(obtained.as<std::string_view>(), "output_string");
     }
@@ -328,9 +373,6 @@ TEST(TestProcessor, SingleMappingNoOutputEvalConditionalTrue)
     auto input_map =
         object_builder_da::map({{"input_address", "input_string"}, {"enabled?", true}});
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -345,6 +387,9 @@ TEST(TestProcessor, SingleMappingNoOutputEvalConditionalTrue)
     builder.add_target("enabled?");
     builder.end_condition<matcher::equals<bool>>(true);
 
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
+
     mock::processor proc{"id", builder.build(), std::move(mappings), true, false};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
 
@@ -356,13 +401,13 @@ TEST(TestProcessor, SingleMappingNoOutputEvalConditionalTrue)
 
     owned_object attributes = owned_object{};
 
-    EXPECT_FALSE(store.get_target("output_address").has_value());
+    EXPECT_FALSE(test::get_target(store, "output_address").has_value());
 
     attribute_collector collector;
     proc.eval(store, collector, cache, alloc, deadline);
 
     {
-        auto obtained = store.get_target("output_address");
+        auto obtained = test::get_target(store, "output_address");
         EXPECT_TRUE(obtained.has_value());
         EXPECT_STRV(obtained.as<std::string_view>(), "output_string");
     }
@@ -377,9 +422,6 @@ TEST(TestProcessor, SingleMappingNoOutputEvalConditionalFalse)
     auto input_map =
         object_builder_da::map({{"input_address", "input_string"}, {"enabled?", false}});
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -394,6 +436,9 @@ TEST(TestProcessor, SingleMappingNoOutputEvalConditionalFalse)
     builder.add_target("enabled?");
     builder.end_condition<matcher::equals<bool>>(true);
 
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
+
     mock::processor proc{"id", builder.build(), std::move(mappings), true, false};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
 
@@ -402,11 +447,11 @@ TEST(TestProcessor, SingleMappingNoOutputEvalConditionalFalse)
 
     owned_object attributes = owned_object{};
 
-    EXPECT_FALSE(store.get_target("output_address").has_value());
+    EXPECT_FALSE(test::get_target(store, "output_address").has_value());
     attribute_collector collector;
     proc.eval(store, collector, cache, alloc, deadline);
 
-    EXPECT_FALSE(store.get_target("output_address").has_value());
+    EXPECT_FALSE(test::get_target(store, "output_address").has_value());
 }
 
 TEST(TestProcessor, MultiMappingNoOutputEvalUnconditional)
@@ -418,9 +463,6 @@ TEST(TestProcessor, MultiMappingNoOutputEvalUnconditional)
 
     auto input_map = object_builder_da::map(
         {{"input_address", "first_input_string"}, {"input_address.second", "second_input_string"}});
-
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
 
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
@@ -436,6 +478,9 @@ TEST(TestProcessor, MultiMappingNoOutputEvalUnconditional)
                 .name = "output_address.second",
                 .key_path = {}}}};
 
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
+
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), true, false};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
 
@@ -447,20 +492,20 @@ TEST(TestProcessor, MultiMappingNoOutputEvalUnconditional)
     timer deadline{2s};
     owned_object attributes = owned_object{};
 
-    EXPECT_FALSE(store.get_target("output_address").has_value());
-    EXPECT_FALSE(store.get_target("output_address.second").has_value());
+    EXPECT_FALSE(test::get_target(store, "output_address").has_value());
+    EXPECT_FALSE(test::get_target(store, "output_address.second").has_value());
 
     attribute_collector collector;
     proc.eval(store, collector, cache, alloc, deadline);
 
     {
-        auto obtained = store.get_target("output_address");
+        auto obtained = test::get_target(store, "output_address");
         EXPECT_TRUE(obtained.has_value());
         EXPECT_STRV(obtained.as<std::string_view>(), "first_output_string");
     }
 
     {
-        auto obtained = store.get_target("output_address.second");
+        auto obtained = test::get_target(store, "output_address.second");
         EXPECT_TRUE(obtained.has_value());
         EXPECT_STRV(obtained.as<std::string_view>(), "second_output_string");
     }
@@ -476,9 +521,6 @@ TEST(TestProcessor, SingleMappingOutputEvalUnconditional)
         {"input_address", "input_string"},
     });
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -486,6 +528,9 @@ TEST(TestProcessor, SingleMappingOutputEvalUnconditional)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), true, true};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -497,7 +542,7 @@ TEST(TestProcessor, SingleMappingOutputEvalUnconditional)
     timer deadline{2s};
 
     {
-        auto obtained = store.get_target("output_address");
+        auto obtained = test::get_target(store, "output_address");
         EXPECT_FALSE(obtained.has_value());
     }
 
@@ -505,7 +550,7 @@ TEST(TestProcessor, SingleMappingOutputEvalUnconditional)
     proc.eval(store, collector, cache, alloc, deadline);
 
     {
-        auto obtained = store.get_target("output_address");
+        auto obtained = test::get_target(store, "output_address");
         EXPECT_TRUE(obtained.has_value());
         EXPECT_STRV(obtained.as<std::string_view>(), "output_string");
     }
@@ -526,9 +571,6 @@ TEST(TestProcessor, OutputAlreadyAvailableInStore)
     auto input_map = object_builder_da::map(
         {{"input_address", "input_string"}, {"output_address", owned_object::make_null()}});
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -536,6 +578,9 @@ TEST(TestProcessor, OutputAlreadyAvailableInStore)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -559,9 +604,6 @@ TEST(TestProcessor, OutputAlreadyGenerated)
         {"input_address", "input_string"},
     });
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -569,6 +611,9 @@ TEST(TestProcessor, OutputAlreadyGenerated)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), false, true};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -592,9 +637,6 @@ TEST(TestProcessor, EvalAlreadyAvailableInStore)
     auto input_map = object_builder_da::map(
         {{"input_address", "input_string"}, {"output_address", owned_object::make_null()}});
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -602,6 +644,9 @@ TEST(TestProcessor, EvalAlreadyAvailableInStore)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), true, false};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -626,9 +671,6 @@ TEST(TestProcessor, OutputEvalWithoutattributesMap)
         {"input_address", "input_string"},
     });
 
-    object_store store;
-    store.insert_and_apply(std::move(input_map));
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -636,6 +678,9 @@ TEST(TestProcessor, OutputEvalWithoutattributesMap)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
+    store.insert_and_apply(std::move(input_map));
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), true, true};
     EXPECT_STREQ(proc.get_id().c_str(), "id");
@@ -649,7 +694,7 @@ TEST(TestProcessor, OutputEvalWithoutattributesMap)
     owned_object attributes = owned_object{};
 
     {
-        auto obtained = store.get_target("output_address");
+        auto obtained = test::get_target(store, "output_address");
         EXPECT_FALSE(obtained.has_value());
     }
 
@@ -657,7 +702,7 @@ TEST(TestProcessor, OutputEvalWithoutattributesMap)
     proc.eval(store, collector, cache, alloc, deadline);
 
     {
-        auto obtained = store.get_target("output_address");
+        auto obtained = test::get_target(store, "output_address");
         EXPECT_TRUE(obtained.has_value());
         EXPECT_STRV(obtained.as<std::string_view>(), "output_string");
     }
@@ -667,8 +712,6 @@ TEST(TestProcessor, Timeout)
 {
     auto *alloc = memory::get_default_resource();
 
-    object_store store;
-
     std::vector<processor_mapping> mappings{
         {.inputs = {{{{.index = get_target_index("input_address"),
              .name = "input_address",
@@ -676,6 +719,8 @@ TEST(TestProcessor, Timeout)
             .output = {.index = get_target_index("output_address"),
                 .name = "output_address",
                 .key_path = {}}}};
+
+    auto store = test::make_store();
 
     mock::processor proc{"id", std::make_shared<expression>(), std::move(mappings), true, false};
     EXPECT_STREQ(proc.get_id().c_str(), "id");

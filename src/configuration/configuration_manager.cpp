@@ -293,7 +293,7 @@ bool configuration_manager::add_or_update(
         }
 
         configuration_change_spec new_config;
-        configuration_collector collector{new_config, global_config_};
+        configuration_collector collector{new_config, global_config_, registry_};
 
         bool accepted = false;
         const defer rollback([&]() {

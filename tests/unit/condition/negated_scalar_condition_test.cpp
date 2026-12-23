@@ -56,7 +56,7 @@ TEST(TestNegatedScalarCondition, NoMatch)
 
     auto root = object_builder_da::map({{"server.request.uri.raw", "hello"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -76,7 +76,7 @@ TEST(TestNegatedScalarCondition, NoMatchWithKeyPath)
             object_builder_da::map({{"to",
                 object_builder_da::map({{"object", object_builder_da::array({{"bye"}})}})}})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -91,7 +91,7 @@ TEST(TestNegatedScalarCondition, Timeout)
 
     auto root = object_builder_da::map({{"server.request.uri.raw", "hello"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{0s};
@@ -106,7 +106,7 @@ TEST(TestNegatedScalarCondition, SimpleMatch)
 
     auto root = object_builder_da::map({{"server.request.uri.raw", "bye"}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -130,7 +130,7 @@ TEST(TestNegatedScalarCondition, SimpleMatchWithKeyPath)
         object_builder_da::map({{"path",
             object_builder_da::map({{"to", object_builder_da::map({{"object", "bye"}})}})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -152,7 +152,7 @@ TEST(TestNegatedScalarCondition, SingleValueArrayMatch)
     auto root =
         object_builder_da::map({{"server.request.uri.raw", object_builder_da::array({"bye"})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -178,7 +178,7 @@ TEST(TestNegatedScalarCondition, SingleValueArrayMatchWithKeyPath)
             object_builder_da::map({{"to",
                 object_builder_da::map({{"object", object_builder_da::array({"bye"})}})}})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -200,7 +200,7 @@ TEST(TestNegatedScalarCondition, MultiValueArrayMatch)
     auto root = object_builder_da::map(
         {{"server.request.uri.raw", object_builder_da::array({"bye", "greetings"})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -227,7 +227,7 @@ TEST(TestNegatedScalarCondition, MultiValueArrayMatchWithKeyPath)
                           {{"to", object_builder_da::map({{"object",
                                       object_builder_da::array({"bye", "greetings"})}})}})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -255,7 +255,7 @@ TEST(TestNegatedScalarCondition, ExcludedRootObject)
                           {{"to", object_builder_da::map({{"object",
                                       object_builder_da::array({"bye", "greetings"})}})}})}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     std::unordered_set<object_cache_key> excluded_objects;
@@ -284,7 +284,7 @@ TEST(TestNegatedScalarCondition, ExcludedIntermediateObject)
     std::unordered_set<object_cache_key> excluded_objects;
     excluded_objects.emplace(object_view{root}.find_key_path(kp).at_value(0));
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -310,7 +310,7 @@ TEST(TestNegatedScalarCondition, ExcludedFinalObject)
 
     std::unordered_set<object_cache_key> excluded_objects;
     excluded_objects.emplace(object_view{root}.find_key_path(kp).at_value(0));
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -329,14 +329,14 @@ TEST(TestNegatedScalarCondition, CachedMatch)
     auto root = object_builder_da::map({{"server.request.uri.raw", "bye"}});
 
     {
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ASSERT_TRUE(cond.eval(cache, store, {}, {}, deadline));
     }
 
     {
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(root);
 
         ASSERT_FALSE(cond.eval(cache, store, {}, {}, deadline));
@@ -354,7 +354,7 @@ TEST(TestNegatedScalarCondition, SimpleMatchOnKeys)
     auto root = object_builder_da::map(
         {{"server.request.uri.raw", object_builder_da::map({{"bye", "hello"}})}});
 
-    object_store store;
+    auto store = test::make_store();
     store.insert_and_apply(root);
 
     ddwaf::timer deadline{2s};
@@ -369,7 +369,7 @@ TEST(TestNegatedScalarCondition, SimplesubcontextMatch)
 
     auto root = object_builder_da::map({{"server.request.uri.raw", "bye"}});
 
-    object_store ctx_store;
+    auto ctx_store = test::make_store();
     {
         auto sctx_store = object_store::from_upstream_store(ctx_store);
         sctx_store.insert_and_apply(root);
@@ -400,7 +400,7 @@ TEST(TestNegatedScalarCondition, LowerEqual)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", test::ddwaf_object_da::make_signed(value));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -416,7 +416,7 @@ TEST(TestNegatedScalarCondition, LowerEqual)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", test::ddwaf_object_da::make_signed(value));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -437,7 +437,7 @@ TEST(TestNegatedScalarCondition, GreaterEqual)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", test::ddwaf_object_da::make_signed(value));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -453,7 +453,7 @@ TEST(TestNegatedScalarCondition, GreaterEqual)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", test::ddwaf_object_da::make_signed(value));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -472,7 +472,7 @@ TEST(TestNegatedScalarCondition, LowerEqualUnsignedAndFloat)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", test::ddwaf_object_da::make_unsigned(5));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -488,7 +488,7 @@ TEST(TestNegatedScalarCondition, LowerEqualUnsignedAndFloat)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", test::ddwaf_object_da::make_float(5.0));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -515,7 +515,7 @@ TEST(TestNegatedScalarCondition, LowerEqualUnsupportedTypes)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", std::move(value));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -537,7 +537,7 @@ TEST(TestNegatedScalarCondition, NotANumber)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", test::ddwaf_object_da::make_float(std::nan("")));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
@@ -552,7 +552,7 @@ TEST(TestNegatedScalarCondition, NotANumber)
         auto root = object_builder_da::map();
         root.emplace("server.request.query", test::ddwaf_object_da::make_float(std::nan("")));
 
-        object_store store;
+        auto store = test::make_store();
         store.insert_and_apply(std::move(root));
 
         ddwaf::timer deadline{2s};
