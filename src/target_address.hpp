@@ -21,6 +21,16 @@ inline target_index get_target_index(std::string_view address)
     return std::hash<std::string_view>{}(address);
 }
 
+// Addresses of the static, process-level context provided at build time
+// (context.language, context.language_version, context.dependencies). These
+// are only evaluated while building the ruleset and never at request time.
+inline constexpr std::string_view context_address_prefix = "context.";
+
+inline bool is_context_address(std::string_view address)
+{
+    return address.starts_with(context_address_prefix);
+}
+
 struct target_address {
     explicit target_address(std::string name_)
         : name(std::move(name_)), index(get_target_index(name))

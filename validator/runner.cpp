@@ -248,8 +248,35 @@ void test_runner::validate_rule(const YAML::Node &expected, const YAML::Node &ob
     }
 }
 
-void test_runner::validate_conditions(const YAML::Node &expected, const YAML::Node &obtained)
+namespace {
+
+// Conditions whose inputs are all static context addresses (context.*) are
+// evaluated at build time and never reported in the rule matches.
+bool is_context_condition(const YAML::Node &condition)
 {
+    auto inputs = condition["parameters"]["inputs"];
+    if (!inputs.IsDefined() || !inputs.IsSequence() || inputs.size() == 0) {
+        return false;
+    }
+    for (const auto &input : inputs) {
+        if (!input["address"].as<std::string>().starts_with("context.")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+void test_runner::validate_conditions(const YAML::Node &all_expected, const YAML::Node &obtained)
+{
+    YAML::Node expected(YAML::NodeType::Sequence);
+    for (const auto &cond : all_expected) {
+        if (!is_context_condition(cond)) {
+            expected.push_back(cond);
+        }
+    }
+
     expect(expected.size(), obtained.size());
 
     // Iterate through matches, assume they are in the same order as rule
