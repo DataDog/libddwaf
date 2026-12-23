@@ -146,4 +146,9 @@ if (LIBDDWAF_TESTING)
 
     include(cmake/clang-tidy.cmake)
     include(cmake/clang-format.cmake)
+
+    # Opt-in realistic benchmark (ddwaf_realistic_bench)
+    if (LIBDDWAF_BUILD_STATIC)
+        add_subdirectory(benchmark/realistic EXCLUDE_FROM_ALL)
+    endif()
 endif()
