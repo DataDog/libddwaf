@@ -38,6 +38,12 @@ struct rule_spec {
     std::shared_ptr<expression> expr;
     std::vector<std::string> actions;
     std::vector<rule_attribute> attributes;
+    // Conditions of the rule whose targets are all static context addresses
+    // (context.*). These are evaluated once, at build time, against the static
+    // context; they are kept apart from `expr`, which only contains the
+    // conditions evaluated at request time. A null or empty expression means
+    // that the rule doesn't depend on the static context.
+    std::shared_ptr<expression> context_expr;
 };
 
 enum class reference_type : uint8_t { none, id, tags };
@@ -107,6 +113,15 @@ struct data_spec {
     indexed_multivector<std::string, value_type> values;
 };
 
+// Static, process-level context provided by the tracer at build time. Rule
+// conditions targeting only context.* addresses are evaluated against it when
+// the ruleset is built.
+struct context_spec {
+    std::optional<std::string> language;
+    std::optional<std::string> language_version;
+    std::optional<std::unordered_map<std::string, std::string>> dependencies;
+};
+
 struct action_spec {
     action_type type;
     std::string type_str;
@@ -126,6 +141,7 @@ enum class change_set : uint16_t {
     actions = 256,
     exclusion_data = 512,
     obfuscator = 1024,
+    context = 2048,
 };
 
 // NOLINTBEGIN(clang-analyzer-optin.core.EnumCastOutOfRange)
@@ -212,6 +228,8 @@ struct configuration_spec {
     std::unordered_map<std::string, action_spec> actions;
     // Obtained from 'obfuscator'
     std::shared_ptr<match_obfuscator> obfuscator;
+    // Obtained from 'context', a null pointer means no context was provided
+    std::shared_ptr<const context_spec> context;
 };
 
 } // namespace ddwaf

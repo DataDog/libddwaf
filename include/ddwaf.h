@@ -268,6 +268,8 @@ void ddwaf_destroy(ddwaf_handle handle);
  * @note This function is not thread-safe
  * @note The returned array should be considered invalid after calling ddwaf_destroy
  *       on the handle used to obtain it.
+ * @note Static context addresses (context.*) are never included, nor are the
+ *       addresses only used by rules discarded because of the static context.
  **/
 const char* const* ddwaf_known_addresses(const ddwaf_handle handle, uint32_t *size);
 /**
@@ -636,7 +638,8 @@ ddwaf_builder ddwaf_builder_init();
  * @param builder Builder to perform the operation on. (nonnull)
  * @param path A string containing the path of the configuration, this must uniquely identify the configuration. (nonnull)
  * @param path_len The length of the string contained within path.
- * @param config ddwaf::object map containing rules, exclusions, rules_override and rules_data. (nonnull)
+ * @param config ddwaf::object map containing rules, exclusions, rules_override, rules_data and / or
+ *               the static context (see the context section in docs/c-api/api.md). (nonnull)
  * @param diagnostics Optional ruleset parsing diagnostics. (nullable)
  *
  * @return Whether the operation succeeded (true) or failed (false).

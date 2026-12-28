@@ -195,8 +195,9 @@ auto build_versioned_condition<ssrf_detector>(std::string_view operator_name, un
 
 } // namespace
 
-std::shared_ptr<expression> parse_expression(const raw_configuration::vector &conditions_array,
-    data_source source, const std::vector<transformer_id> &transformers)
+std::vector<std::unique_ptr<base_condition>> parse_conditions(
+    const raw_configuration::vector &conditions_array, data_source source,
+    const std::vector<transformer_id> &transformers)
 {
     std::vector<std::unique_ptr<base_condition>> conditions;
     for (const auto &cond_param : conditions_array) {
@@ -261,7 +262,13 @@ std::shared_ptr<expression> parse_expression(const raw_configuration::vector &co
         }
     }
 
-    return std::make_shared<expression>(std::move(conditions));
+    return conditions;
+}
+
+std::shared_ptr<expression> parse_expression(const raw_configuration::vector &conditions_array,
+    data_source source, const std::vector<transformer_id> &transformers)
+{
+    return std::make_shared<expression>(parse_conditions(conditions_array, source, transformers));
 }
 
 std::shared_ptr<expression> parse_simplified_expression(
